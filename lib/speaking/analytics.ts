@@ -18,6 +18,7 @@ export interface CoreProgressMetrics {
   totalSpeakingMinutes: number;
   numberOfRecordings: number;
   publishedVideosAndPosts: number;
+  totalXTakes: number;
   weeklyChallengesCompleted: number;
   totalWeeklyChallenges: number;
   currentStreak: number;
@@ -146,6 +147,11 @@ export function computeProgressMetrics(params: {
     .flat()
     .filter((p) => p.published).length;
 
+  const totalXTakes = sessionList.reduce((sum, s) => {
+    const logged = Math.max(s.xTakesCount || 0, s.xTakes?.length || 0);
+    return sum + Math.max(0, logged);
+  }, 0);
+
   const weeklyChallengesCompleted = Object.values(weeklyChallenges).filter(
     (c) => c.completed
   ).length;
@@ -180,6 +186,7 @@ export function computeProgressMetrics(params: {
     totalSpeakingMinutes,
     numberOfRecordings,
     publishedVideosAndPosts,
+    totalXTakes,
     weeklyChallengesCompleted,
     totalWeeklyChallenges: WEEKLY_CHALLENGES.length,
     currentStreak,

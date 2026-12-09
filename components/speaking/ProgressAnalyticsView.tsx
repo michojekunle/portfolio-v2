@@ -146,6 +146,7 @@ export function ProgressAnalyticsView({
   const secondaryStats = [
     { label: "Recordings", value: String(metrics.numberOfRecordings) },
     { label: "Published", value: String(metrics.publishedVideosAndPosts) },
+    { label: "X Takes", value: String(metrics.totalXTakes) },
     { label: "Challenges", value: `${metrics.weeklyChallengesCompleted}/${metrics.totalWeeklyChallenges}` },
     { label: "Sessions", value: String(metrics.totalPracticeSessions) },
     { label: "Reviews", value: `${metrics.weeklyReviewsCompleted}/13` },
@@ -181,7 +182,7 @@ export function ProgressAnalyticsView({
           ))}
         </div>
 
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
           {secondaryStats.map((stat) => (
             <div
               key={stat.label}

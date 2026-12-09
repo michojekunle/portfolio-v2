@@ -7,8 +7,16 @@ import {
   getBestTalks,
 } from "./analytics";
 import { CURRICULUM_DAYS, getCurriculumDay } from "./curriculum";
-import { buildDailyCarouselSlides, buildWeeklyArticleDraft } from "./content-bridge";
-import { createEmptySession } from "./defaults";
+import {
+  buildDailyCarouselSlides,
+  buildWeeklyArticleDraft,
+  distillHookAndCaption,
+} from "./content-bridge";
+import {
+  createDefaultVoiceBlueprint,
+  createEmptySession,
+  inferDefaultSeriesType,
+} from "./defaults";
 import type { SpeakingAssessment, WeeklyChallengeRecord } from "./types";
 
 describe("Speaking Ledger Analytics & Content Bridge", () => {
@@ -22,7 +30,7 @@ describe("Speaking Ledger Analytics & Content Bridge", () => {
       publications: {},
       weeklyChallenges: emptyChallenges,
       weeklyReviews: {},
-      todayDateStr: "2026-11-30",
+      todayDateStr: "2026-12-14",
     });
 
     expect(metrics.daysCompleted).toBe(0);
@@ -111,7 +119,7 @@ describe("Speaking Ledger Analytics & Content Bridge", () => {
             published: true,
             url: "https://youtube.com/watch?v=day1",
             caption: "",
-            publishedAt: "2026-11-30T18:00:00Z",
+            publishedAt: "2026-12-14T18:00:00Z",
             notes: "",
           },
         ],
@@ -127,7 +135,7 @@ describe("Speaking Ledger Analytics & Content Bridge", () => {
         },
       },
       weeklyReviews: {},
-      todayDateStr: "2026-11-30",
+      todayDateStr: "2026-12-14",
     });
 
     expect(metrics.daysCompleted).toBe(2);
@@ -197,5 +205,37 @@ describe("Speaking Ledger Analytics & Content Bridge", () => {
     expect(article.title).toContain("Week 1 Notes");
     expect(article.content).toContain("Curiosity compounds when paired with building.");
     expect(article.content).toContain("Zamir");
+  });
+
+  it("distills non-scripted hook, CTA, caption & X takes telemetry cleanly", () => {
+    const day3 = getCurriculumDay(3)!;
+    const day15 = getCurriculumDay(15)!;
+    const day35 = getCurriculumDay(35)!;
+    expect(inferDefaultSeriesType(day3.dayNumber)).toBe("trust");
+    expect(inferDefaultSeriesType(day15.dayNumber)).toBe("discovery");
+    expect(inferDefaultSeriesType(day35.dayNumber)).toBe("authority");
+
+    const session = {
+      ...createEmptySession(3),
+      premPoint: "Curiosity makes people memorable in every conversation.",
+      premMeaning: "Ask one sharper question today.",
+      xTakesCount: 24,
+    };
+    const blueprint = createDefaultVoiceBlueprint();
+    const distilled = distillHookAndCaption({ day: day3, session, blueprint });
+    expect(distilled.hook).toContain("Curiosity makes people memorable");
+    expect(distilled.cta).toContain("Ask one sharper question");
+    expect(distilled.caption).toContain("Day 3/90");
+
+    const metrics = computeProgressMetrics({
+      curriculum: CURRICULUM_DAYS,
+      sessions: { 3: session },
+      assessments: {},
+      publications: {},
+      weeklyChallenges: emptyChallenges,
+      weeklyReviews: {},
+      todayDateStr: "2026-12-14",
+    });
+    expect(metrics.totalXTakes).toBe(24);
   });
 });

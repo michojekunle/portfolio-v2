@@ -53,7 +53,7 @@ export function CalendarView({ data }: CalendarViewProps): React.ReactElement {
     <div className="space-y-6 sm:space-y-8">
       <header className="space-y-1.5 pb-4 sm:pb-6 border-b border-(--rule)">
         <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-(--ink-2)">
-          Nov 30, 2026 – Feb 27, 2027 · Africa/Lagos
+          Dec 14, 2026 – Mar 13, 2027 · Africa/Lagos
         </div>
         <h1 className="font-display text-[clamp(1.65rem,3.5vw,2.75rem)] font-normal text-(--ink) m-0">
           Programme Calendar

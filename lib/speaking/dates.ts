@@ -1,8 +1,8 @@
 import type { CurriculumDay, DailySession, DayStatus } from "./types";
 
 export const PROGRAMME_TIMEZONE = "Africa/Lagos";
-export const PROGRAMME_START_DATE = "2026-11-30";
-export const PROGRAMME_END_DATE = "2027-02-27";
+export const PROGRAMME_START_DATE = "2026-12-14";
+export const PROGRAMME_END_DATE = "2027-03-13";
 export const PROGRAMME_TOTAL_DAYS = 90;
 
 /** Returns YYYY-MM-DD in Africa/Lagos timezone using Intl.DateTimeFormat. */
@@ -221,14 +221,21 @@ export interface CalendarMonthGrid {
   }>;
 }
 
-/** Builds the 4 programme months (Nov 2026 -> Feb 2027) for /speaking/calendar. */
+/** Builds the programme calendar months from PROGRAMME_START_DATE to PROGRAMME_END_DATE for /speaking/calendar. */
 export function getProgrammeCalendarMonths(): CalendarMonthGrid[] {
-  const months: Array<{ year: number; month: number }> = [
-    { year: 2026, month: 11 },
-    { year: 2026, month: 12 },
-    { year: 2027, month: 1 },
-    { year: 2027, month: 2 },
-  ];
+  const [startYear, startMonth] = parseIsoDate(PROGRAMME_START_DATE);
+  const [endYear, endMonth] = parseIsoDate(PROGRAMME_END_DATE);
+  const months: Array<{ year: number; month: number }> = [];
+  let y = startYear;
+  let m = startMonth;
+  while (y < endYear || (y === endYear && m <= endMonth)) {
+    months.push({ year: y, month: m });
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
 
   return months.map(({ year, month }) => {
     const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();

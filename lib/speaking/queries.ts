@@ -2,12 +2,14 @@ import { createClient as createSupabaseAdmin } from "@supabase/supabase-js";
 import { requireSpeakingAuth } from "@/lib/speaking/auth";
 import { createClient } from "@/lib/supabase/server";
 import { CURRICULUM_DAYS, getCurriculumDay } from "./curriculum";
-import { createEmptySession } from "./defaults";
+import { createEmptySession, createDefaultVoiceBlueprint } from "./defaults";
 import { getProgrammeTimelineState } from "./dates";
 import { WEEKLY_CHALLENGES } from "./methodology";
 import type {
+  AnchorStoryItem,
   AudienceTypeId,
   CarouselSlideDraft,
+  ContentKind,
   DailySession,
   Day90ReportRecord,
   IdeaBankItem,
@@ -17,11 +19,15 @@ import type {
   PortfolioContextItem,
   PublicPublishedEntry,
   PublicationRecord,
+  SeriesTypeId,
+  SessionGoalId,
   SpeakingAssessment,
   SpeakingFormatId,
   SpeakingWorkspaceData,
+  VoiceBlueprintRecord,
   WeeklyChallengeRecord,
   WeeklyReviewRecord,
+  XTakeEntry,
 } from "./types";
 
 function getServiceClient() {
@@ -70,6 +76,10 @@ function mapSessionRow(row: Record<string, unknown>): DailySession {
     premMeaning: String(row.prem_meaning ?? ""),
     selectedAudience: (row.selected_audience as AudienceTypeId) || base.selectedAudience,
     selectedFormat: (row.selected_format as SpeakingFormatId) || base.selectedFormat,
+    seriesType: (row.series_type as SeriesTypeId) || base.seriesType,
+    sessionGoal: (row.session_goal as SessionGoalId) || base.sessionGoal,
+    xTakesCount: Number(row.x_takes_count ?? 0),
+    xTakes: Array.isArray(row.x_takes) ? (row.x_takes as XTakeEntry[]) : [],
     dailyLearningSummary: String(row.daily_learning_summary ?? ""),
     linkedBuildingIds: Array.isArray(row.linked_building_ids) ? (row.linked_building_ids as string[]) : [],
     linkedBookIds: Array.isArray(row.linked_book_ids) ? (row.linked_book_ids as string[]) : [],
@@ -108,10 +118,13 @@ function mapAssessmentRow(row: Record<string, unknown>): SpeakingAssessment {
 }
 
 function mapPublicationRow(row: Record<string, unknown>): PublicationRecord {
+  const slotNum = Number(row.slot_number ?? 1);
   return {
     id: String(row.id ?? ""),
     dayNumber: Number(row.day_number),
     platform: row.platform as PlatformId,
+    slotNumber: slotNum === 2 ? 2 : 1,
+    contentKind: (row.content_kind as ContentKind) || "video",
     published: Boolean(row.published),
     url: String(row.url ?? ""),
     caption: String(row.caption ?? ""),
@@ -122,6 +135,27 @@ function mapPublicationRow(row: Record<string, unknown>): PublicationRecord {
       : "Speaking Challenge",
     syncToVideos: row.sync_to_videos !== undefined ? Boolean(row.sync_to_videos) : true,
     siteVideoId: typeof row.site_video_id === "string" ? row.site_video_id : null,
+  };
+}
+
+function mapVoiceBlueprintRow(row: Record<string, unknown> | null): VoiceBlueprintRecord {
+  const fallback = createDefaultVoiceBlueprint();
+  if (!row) return fallback;
+  return {
+    positioning: typeof row.positioning === "string" && row.positioning.trim()
+      ? row.positioning
+      : fallback.positioning,
+    targetAudience: typeof row.target_audience === "string" ? row.target_audience : fallback.targetAudience,
+    storyFourLines: typeof row.story_four_lines === "string" ? row.story_four_lines : "",
+    industryContrarian: typeof row.industry_contrarian === "string" ? row.industry_contrarian : "",
+    startingPoint: typeof row.starting_point === "string" ? row.starting_point : "",
+    anchorStories: Array.isArray(row.anchor_stories) && row.anchor_stories.length > 0
+      ? (row.anchor_stories as AnchorStoryItem[])
+      : fallback.anchorStories,
+    primaryPlatforms: Array.isArray(row.primary_platforms) && row.primary_platforms.length > 0
+      ? (row.primary_platforms as PlatformId[])
+      : fallback.primaryPlatforms,
+    updatedAt: (row.updated_at as string | null) ?? null,
   };
 }
 
@@ -328,6 +362,7 @@ export async function getSpeakingWorkspaceData(): Promise<SpeakingWorkspaceData>
       weeklyReviews: {},
       ideas: [],
       day90Report: null,
+      voiceBlueprint: createDefaultVoiceBlueprint(),
       portfolioContext: [],
       publicPublishedEntries: [],
       siteVideos: [],
@@ -345,6 +380,7 @@ export async function getSpeakingWorkspaceData(): Promise<SpeakingWorkspaceData>
     reviewsRes,
     ideasRes,
     day90Res,
+    blueprintRes,
     portfolioContext,
     siteVideosRes,
   ] = await Promise.all([
@@ -355,6 +391,7 @@ export async function getSpeakingWorkspaceData(): Promise<SpeakingWorkspaceData>
     supabase.from("speaking_weekly_reviews").select("*"),
     supabase.from("speaking_idea_bank").select("*").order("created_at", { ascending: false }),
     supabase.from("speaking_day90_report").select("*").eq("id", 1).maybeSingle(),
+    supabase.from("speaking_voice_blueprint").select("*").eq("id", 1).maybeSingle(),
     getPortfolioContextItems(),
     supabase
       .from("site_videos")
@@ -365,7 +402,8 @@ export async function getSpeakingWorkspaceData(): Promise<SpeakingWorkspaceData>
   const schemaMissing =
     isMissingTableError(sessionsRes.error) ||
     isMissingTableError(assessmentsRes.error) ||
-    isMissingTableError(publicationsRes.error);
+    isMissingTableError(publicationsRes.error) ||
+    isMissingTableError(blueprintRes.error);
 
   const sessions: Record<number, DailySession> = {};
   for (const row of sessionsRes.data ?? []) {
@@ -416,6 +454,10 @@ export async function getSpeakingWorkspaceData(): Promise<SpeakingWorkspaceData>
     ? mapDay90Row(day90Res.data as Record<string, unknown>)
     : null;
 
+  const voiceBlueprint = mapVoiceBlueprintRow(
+    (blueprintRes.data as Record<string, unknown> | null) ?? null
+  );
+
   const siteVideos = ((siteVideosRes.data ?? []) as Array<Record<string, unknown>>).map(
     (v) => ({
       id: String(v.id ?? ""),
@@ -451,6 +493,7 @@ export async function getSpeakingWorkspaceData(): Promise<SpeakingWorkspaceData>
     weeklyReviews,
     ideas,
     day90Report,
+    voiceBlueprint,
     portfolioContext,
     publicPublishedEntries,
     siteVideos,

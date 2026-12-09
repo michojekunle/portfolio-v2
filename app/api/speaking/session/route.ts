@@ -11,6 +11,13 @@ const SlideSchema = z.object({
   layout: z.enum(["hook", "default", "quote", "split", "cta"]),
 });
 
+const XTakeSchema = z.object({
+  id: z.string().min(1).max(80),
+  text: z.string().max(600),
+  url: z.string().max(1000).optional(),
+  createdAt: z.string().max(80),
+});
+
 const SessionPatchSchema = z.object({
   dayNumber: z.number().int().min(1).max(90),
   status: z.enum(["not_started", "in_progress", "completed"]).optional(),
@@ -42,6 +49,12 @@ const SessionPatchSchema = z.object({
       "spontaneous_response",
     ])
     .optional(),
+  seriesType: z.enum(["discovery", "trust", "authority"]).optional(),
+  sessionGoal: z
+    .enum(["explain_clearly", "build_trust", "share_conviction", "spark_curiosity"])
+    .optional(),
+  xTakesCount: z.number().int().min(0).max(50).optional(),
+  xTakes: z.array(XTakeSchema).max(50).optional(),
   dailyLearningSummary: z.string().max(8000).optional(),
   linkedBuildingIds: z.array(z.string().max(120)).max(20).optional(),
   linkedBookIds: z.array(z.string().max(120)).max(20).optional(),
@@ -128,6 +141,18 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   if (d.premMeaning !== undefined) payload.prem_meaning = d.premMeaning;
   if (d.selectedAudience !== undefined) payload.selected_audience = d.selectedAudience;
   if (d.selectedFormat !== undefined) payload.selected_format = d.selectedFormat;
+  if (d.seriesType !== undefined) payload.series_type = d.seriesType;
+  if (d.sessionGoal !== undefined) payload.session_goal = d.sessionGoal;
+  if (d.xTakesCount !== undefined) payload.x_takes_count = d.xTakesCount;
+  if (d.xTakes !== undefined) {
+    payload.x_takes = d.xTakes.map((take) => ({
+      ...take,
+      url:
+        take.url && take.url.trim()
+          ? safeMediaOrExternalUrl(take.url) ?? undefined
+          : undefined,
+    }));
+  }
   if (d.dailyLearningSummary !== undefined) payload.daily_learning_summary = d.dailyLearningSummary;
   if (d.linkedBuildingIds !== undefined) payload.linked_building_ids = d.linkedBuildingIds;
   if (d.linkedBookIds !== undefined) payload.linked_book_ids = d.linkedBookIds;

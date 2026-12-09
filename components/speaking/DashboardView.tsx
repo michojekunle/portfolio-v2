@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   BarChart3,
+  Bookmark,
   Check,
   ChevronRight,
   Clock,
@@ -12,6 +13,7 @@ import {
   CalendarDays,
   Lightbulb,
   Mic,
+  Search,
   Share2,
   Sparkles,
   Users,
@@ -25,6 +27,8 @@ import {
   formatMonthShort,
 } from "@/lib/speaking/dates";
 import {
+  DAILY_VIDEO_TARGET,
+  DAILY_X_TARGET,
   getAudienceOption,
   getFormatGuide,
   getPhaseForDay,
@@ -76,6 +80,7 @@ export function DashboardView({ data }: DashboardViewProps): React.ReactElement 
   );
   const [recentIdeas, setRecentIdeas] = useState(data.ideas.slice(0, 3));
   const [togglingChallenge, setTogglingChallenge] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     try {
@@ -121,6 +126,147 @@ export function DashboardView({ data }: DashboardViewProps): React.ReactElement 
   });
 
   const currentChallenge = weeklyChallenges[weekMeta.weekNumber];
+  const todayPubs = data.publications[activeDay.dayNumber] ?? [];
+  const todayVideoSlotsCompleted = [1, 2].filter((slot) =>
+    todayPubs.some(
+      (p) =>
+        p.published &&
+        (p.contentKind ?? "video") === "video" &&
+        (p.slotNumber ?? 1) === slot
+    )
+  ).length;
+  const todayCarouselsPublished = todayPubs.filter(
+    (p) => p.published && p.contentKind === "carousel"
+  ).length;
+  const todayXTakes = activeSession?.xTakesCount ?? 0;
+
+  const showWeeklyNudge =
+    (activeDay.dayNumber === weekMeta.dayRange[1] || activeDay.dayNumber % 7 === 0) &&
+    !data.weeklyReviews[weekMeta.weekNumber]?.submittedAt;
+
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+  const matchingDays = trimmedQuery
+    ? CURRICULUM_DAYS.filter((d) => {
+        const s = data.sessions[d.dayNumber];
+        return (
+          String(d.dayNumber) === trimmedQuery ||
+          d.topic.toLowerCase().includes(trimmedQuery) ||
+          d.skill.toLowerCase().includes(trimmedQuery) ||
+          (s?.premPoint ?? "").toLowerCase().includes(trimmedQuery) ||
+          (s?.dailyLearningSummary ?? "").toLowerCase().includes(trimmedQuery)
+        );
+      }).slice(0, 5)
+    : [];
+  const matchingIdeas = trimmedQuery
+    ? data.ideas
+        .filter(
+          (i) =>
+            i.title.toLowerCase().includes(trimmedQuery) ||
+            i.body.toLowerCase().includes(trimmedQuery)
+        )
+        .slice(0, 3)
+    : [];
+
+  const searchBarNode = (
+    <div className="space-y-2">
+      <div className="relative">
+        <Search
+          className="h-3.5 w-3.5 text-(--ink-2) absolute left-3 top-1/2 -translate-y-1/2"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          aria-label="Search 90 days, PREM notes, and Idea Bank"
+          placeholder="Search 90 days, PREM notes, or Idea Bank..."
+          className="w-full rounded-[4px] border border-(--rule) bg-(--paper) pl-9 pr-3 py-2 text-base sm:text-xs text-(--ink) placeholder:text-(--ink-3) focus:border-(--ink) focus:outline-none"
+        />
+      </div>
+      {trimmedQuery && (
+        <div className="rounded-[4px] border border-(--rule) bg-(--paper) divide-y divide-(--rule-2)">
+          {matchingDays.length === 0 && matchingIdeas.length === 0 ? (
+            <div className="px-3.5 py-3 text-xs text-(--ink-2)">
+              No matching days or ideas found.
+            </div>
+          ) : (
+            <>
+              {matchingDays.map((d) => (
+                <Link
+                  key={`day-${d.dayNumber}`}
+                  href={`/speaking/day/${d.dayNumber}`}
+                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs text-(--ink) no-underline hover:bg-(--bg)"
+                >
+                  <span className="truncate">
+                    <span className="font-mono text-(--ink-2) mr-2 tabular-nums">
+                      D{String(d.dayNumber).padStart(2, "0")}
+                    </span>
+                    {d.topic}
+                  </span>
+                  <span className="font-mono text-[11px] text-(--ink-2) shrink-0">
+                    {d.skill}
+                  </span>
+                </Link>
+              ))}
+              {matchingIdeas.map((idea) => (
+                <Link
+                  key={`idea-${idea.id}`}
+                  href="/speaking/journal?tab=ideas"
+                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs text-(--ink) no-underline hover:bg-(--bg)"
+                >
+                  <span className="truncate">
+                    <span className="font-mono text-(--ink-2) mr-2">IDEA</span>
+                    {idea.title}
+                  </span>
+                  <span className="font-mono text-[11px] text-(--ink-2) shrink-0">
+                    {idea.category.replace("_", " ")}
+                  </span>
+                </Link>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  const weeklyCheckinBanner = showWeeklyNudge ? (
+    <Link
+      href={`/speaking/journal?tab=reviews&week=${weekMeta.weekNumber}`}
+      className="flex items-center justify-between gap-3 rounded-[6px] border border-(--ink) bg-(--paper) px-4 py-3 text-xs text-(--ink) no-underline hover:bg-(--bg-2) transition-colors"
+    >
+      <div>
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-(--good) mr-2">
+          Week {weekMeta.weekNumber} Check-in Ready
+        </span>
+        <span className="text-(--ink-2)">
+          Complete your 5-minute weekly review & synthesize a short-form article.
+        </span>
+      </div>
+      <ArrowRight className="h-4 w-4 text-(--ink) shrink-0" aria-hidden="true" />
+    </Link>
+  ) : null;
+
+  const dailyOutputPulse = (
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-(--rule-2) font-mono text-[11px] text-(--ink-2) tabular-nums">
+      <span>
+        Videos{" "}
+        <strong className="text-(--ink)">
+          {todayVideoSlotsCompleted}/{DAILY_VIDEO_TARGET}
+        </strong>
+      </span>
+      <span>
+        Carousels{" "}
+        <strong className="text-(--ink)">{todayCarouselsPublished}</strong>
+      </span>
+      <span>
+        X Takes{" "}
+        <strong className="text-(--ink)">
+          {todayXTakes}/{DAILY_X_TARGET}
+        </strong>
+      </span>
+    </div>
+  );
 
   const handleToggleChallenge = async (): Promise<void> => {
     if (!currentChallenge) return;
@@ -211,6 +357,11 @@ export function DashboardView({ data }: DashboardViewProps): React.ReactElement 
       icon: Mic,
     },
     {
+      href: "/speaking/blueprint",
+      label: "Blueprint",
+      icon: Bookmark,
+    },
+    {
       href: "/speaking/calendar",
       label: "Calendar",
       icon: CalendarDays,
@@ -280,6 +431,9 @@ export function DashboardView({ data }: DashboardViewProps): React.ReactElement 
           {modeSwitcher}
         </div>
 
+        {searchBarNode}
+        {weeklyCheckinBanner}
+
         {/* Unified Primary Card */}
         <div className="rounded-[6px] border border-(--rule) bg-(--paper) divide-y divide-(--rule-2)">
           {/* 1. Header + Progress Hero (Wallet Card analog) */}
@@ -345,12 +499,14 @@ export function DashboardView({ data }: DashboardViewProps): React.ReactElement 
 
               <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.12em] text-(--ink-2) gap-2 flex-wrap">
                 <span>{phaseLabelShort}</span>
-                <span className="tabular-nums">30 NOV 2026 – 27 FEB 2027</span>
+                <span className="tabular-nums">14 DEC 2026 – 13 MAR 2027</span>
               </div>
+
+              {dailyOutputPulse}
             </div>
 
-            {/* OPay-style 4-Icon Quick Actions Strip */}
-            <div className="grid grid-cols-4 gap-2 pt-1">
+            {/* Crisp Editorial Quick Actions Strip */}
+            <div className="grid grid-cols-5 gap-1.5 sm:gap-2 pt-1">
               {quickActionTiles.map((tile) => {
                 const Icon = tile.icon;
                 return (
@@ -373,7 +529,7 @@ export function DashboardView({ data }: DashboardViewProps): React.ReactElement 
               <div className="flex items-center justify-between gap-2">
                 <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-(--ink-2) tabular-nums">
                   {data.programmeState === "before"
-                    ? `STARTS MON, NOV 30 · DAY ${paddedDay}`
+                    ? `STARTS MON, DEC 14 · DAY ${paddedDay}`
                     : `TODAY · DAY ${paddedDay}`}
                 </div>
                 <span
@@ -535,6 +691,9 @@ export function DashboardView({ data }: DashboardViewProps): React.ReactElement 
   // ── ROBUST DASHBOARD (mobile-clean telemetry, checklist, weekly challenge) ───
   return (
     <div className="space-y-6 sm:space-y-8">
+      {searchBarNode}
+      {weeklyCheckinBanner}
+
       {/* A. Dashboard Header */}
       <header className="rounded-[6px] border border-(--rule) bg-(--paper) p-4 sm:p-7 space-y-5">
         <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
@@ -615,6 +774,8 @@ export function DashboardView({ data }: DashboardViewProps): React.ReactElement 
               style={{ width: `${Math.min(100, metrics.completionPercentage)}%` }}
             />
           </div>
+
+          {dailyOutputPulse}
         </div>
       </header>
 
@@ -956,12 +1117,12 @@ export function DashboardView({ data }: DashboardViewProps): React.ReactElement 
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             {[
+              { href: "/speaking/blueprint", label: "Voice Blueprint" },
               { href: "/speaking/calendar", label: "90-Day Calendar" },
               { href: "/speaking/curriculum", label: "Full Curriculum" },
               { href: "/speaking/journal", label: "Idea Bank & Journal" },
-              { href: "/speaking/progress", label: "Progress & Archive" },
+              { href: "/speaking/progress", label: "Progress & /videos" },
               { href: "/speaking/methodology", label: "PREM & Methodology" },
-              { href: "/tools/carousel-lab", label: "Carousel Lab" },
             ].map((item) => (
               <Link
                 key={item.href}

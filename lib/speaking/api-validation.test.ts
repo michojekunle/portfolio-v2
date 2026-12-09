@@ -10,6 +10,7 @@ import { PUT as putSession } from "@/app/api/speaking/session/route";
 import { PUT as putAssessment } from "@/app/api/speaking/assessment/route";
 import { POST as postIdea } from "@/app/api/speaking/ideas/route";
 import { PUT as putPublications } from "@/app/api/speaking/publications/route";
+import { PUT as putBlueprint } from "@/app/api/speaking/blueprint/route";
 import { GET as getUpload } from "@/app/api/speaking/upload/route";
 
 describe("Speaking Ledger API Auth & Persistence", () => {
@@ -129,14 +130,16 @@ describe("Speaking Ledger API Auth & Persistence", () => {
     const mockSupabase = {
       from: (table: string) => {
         if (table === "site_videos") {
+          interface EqChain {
+            eq: () => EqChain;
+            maybeSingle: () => Promise<{ data: null; error: null }>;
+          }
+          const makeEqChain = (): EqChain => ({
+            eq: makeEqChain,
+            maybeSingle: async () => ({ data: null, error: null }),
+          });
           return {
-            select: () => ({
-              eq: () => ({
-                eq: () => ({
-                  maybeSingle: async () => ({ data: null, error: null }),
-                }),
-              }),
-            }),
+            select: () => makeEqChain(),
             insert: (payload: unknown[]) => {
               insertedVideos.push(...payload);
               return {
@@ -241,5 +244,171 @@ describe("Speaking Ledger API Auth & Persistence", () => {
       )
     );
     expect(badPathRes.status).toBe(400);
+  });
+
+  it("persists seriesType, sessionGoal, xTakesCount (0..50), multi-slot publications & voice blueprint", async () => {
+    const upsertedSessions: unknown[] = [];
+    const upsertedPubs: unknown[] = [];
+    const upsertedBlueprints: unknown[] = [];
+    const insertedVideos: unknown[] = [];
+
+    interface EqChain {
+      eq: () => EqChain;
+      maybeSingle: () => Promise<{ data: null; error: null }>;
+    }
+    const makeEqChain = (): EqChain => ({
+      eq: makeEqChain,
+      maybeSingle: async () => ({ data: null, error: null }),
+    });
+
+    const mockSupabase = {
+      from: (table: string) => {
+        if (table === "speaking_sessions") {
+          return {
+            upsert: (payload: unknown) => {
+              upsertedSessions.push(payload);
+              return {
+                select: () => ({
+                  single: async () => ({ data: payload, error: null }),
+                }),
+              };
+            },
+          };
+        }
+        if (table === "speaking_voice_blueprint") {
+          return {
+            upsert: (payload: unknown) => {
+              upsertedBlueprints.push(payload);
+              return {
+                select: () => ({
+                  single: async () => ({ data: payload, error: null }),
+                }),
+              };
+            },
+          };
+        }
+        if (table === "site_videos") {
+          return {
+            select: () => makeEqChain(),
+            insert: (payload: unknown[]) => {
+              insertedVideos.push(...payload);
+              return {
+                select: () => ({
+                  single: async () => ({
+                    data: { id: "22222222-2222-2222-2222-222222222222" },
+                    error: null,
+                  }),
+                }),
+              };
+            },
+          };
+        }
+        return {
+          upsert: (payload: unknown[]) => {
+            upsertedPubs.push(...payload);
+            return {
+              select: async () => ({ data: payload, error: null }),
+            };
+          },
+        };
+      },
+    };
+
+    mockRequireSpeakingAuth.mockResolvedValue({
+      supabase: mockSupabase,
+      unauthorized: false,
+      via: "password_gate",
+    });
+
+    const sessionRes = await putSession(
+      new NextRequest("http://localhost/api/speaking/session", {
+        method: "PUT",
+        body: JSON.stringify({
+          dayNumber: 5,
+          seriesType: "authority",
+          sessionGoal: "share_conviction",
+          xTakesCount: 38,
+          xTakes: [
+            {
+              id: "t1",
+              text: "Systems thinking beats tutorial hopping.",
+              url: "https://x.com/michael/status/12345",
+              createdAt: "2026-11-30T10:00:00.000Z",
+            },
+          ],
+        }),
+      })
+    );
+    expect(sessionRes.status).toBe(200);
+    expect(upsertedSessions[0]).toMatchObject({
+      series_type: "authority",
+      session_goal: "share_conviction",
+      x_takes_count: 38,
+    });
+
+    const overLimitRes = await putSession(
+      new NextRequest("http://localhost/api/speaking/session", {
+        method: "PUT",
+        body: JSON.stringify({ dayNumber: 5, xTakesCount: 51 }),
+      })
+    );
+    expect(overLimitRes.status).toBe(400);
+
+    const pubRes = await putPublications(
+      new NextRequest("http://localhost/api/speaking/publications", {
+        method: "PUT",
+        body: JSON.stringify({
+          dayNumber: 5,
+          publications: [
+            {
+              platform: "tiktok",
+              slotNumber: 2,
+              contentKind: "video",
+              published: true,
+              url: "https://www.tiktok.com/@devvvmichaell/video/7412345678901234599",
+              videoCategory: "Speaking Challenge",
+              syncToVideos: true,
+            },
+            {
+              platform: "instagram",
+              slotNumber: 1,
+              contentKind: "carousel",
+              published: true,
+              url: "https://www.instagram.com/p/C9xyz123abc/",
+              videoCategory: "Speaking Challenge",
+              syncToVideos: true,
+            },
+          ],
+        }),
+      })
+    );
+    expect(pubRes.status).toBe(200);
+    expect(insertedVideos).toHaveLength(2);
+    expect(upsertedPubs[0]).toMatchObject({ slot_number: 2, content_kind: "video" });
+    expect(upsertedPubs[1]).toMatchObject({ slot_number: 1, content_kind: "carousel" });
+
+    const bpRes = await putBlueprint(
+      new NextRequest("http://localhost/api/speaking/blueprint", {
+        method: "PUT",
+        body: JSON.stringify({
+          positioning: "Engineer. Writer. Builder.",
+          targetAudience: "Builders",
+          primaryPlatforms: ["x", "tiktok"],
+          anchorStories: [
+            {
+              id: "s1",
+              title: "Zamir",
+              lesson: "Execution beats abstract research.",
+              summary: "Built multilingual music AI.",
+            },
+          ],
+        }),
+      })
+    );
+    expect(bpRes.status).toBe(200);
+    expect(upsertedBlueprints[0]).toMatchObject({
+      id: 1,
+      primary_platforms: ["x", "tiktok"],
+    });
   });
 });

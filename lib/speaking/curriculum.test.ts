@@ -3,12 +3,12 @@ import { CURRICULUM_DAYS, getCurriculumDay, getWeekDays } from "./curriculum";
 import { WEEKLY_CHALLENGES } from "./methodology";
 
 describe("Canonical 90-Day Curriculum Mapping", () => {
-  it("contains exactly 90 ordered days with unique dates from Nov 30 2026 to Feb 27 2027", () => {
+  it("contains exactly 90 ordered days with unique dates from Dec 14 2026 to Mar 13 2027", () => {
     expect(CURRICULUM_DAYS).toHaveLength(90);
     expect(CURRICULUM_DAYS[0].dayNumber).toBe(1);
-    expect(CURRICULUM_DAYS[0].date).toBe("2026-11-30");
+    expect(CURRICULUM_DAYS[0].date).toBe("2026-12-14");
     expect(CURRICULUM_DAYS[89].dayNumber).toBe(90);
-    expect(CURRICULUM_DAYS[89].date).toBe("2027-02-27");
+    expect(CURRICULUM_DAYS[89].date).toBe("2027-03-13");
 
     const uniqueDates = new Set(CURRICULUM_DAYS.map((d) => d.date));
     expect(uniqueDates.size).toBe(90);
