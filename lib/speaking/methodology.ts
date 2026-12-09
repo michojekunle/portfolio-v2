@@ -6,6 +6,8 @@ import type {
   PlatformId,
   ProgrammeInfo,
   ScorecardDimension,
+  SeriesTypeId,
+  SessionGoalId,
   SpeakingFormatGuide,
   SpeakingFormatId,
   WeeklyChallengeMeta,
@@ -348,6 +350,91 @@ export const PUBLISHING_PLATFORMS: Array<{
     placeholder: "https://michaelojekunle.dev/blog/...",
   },
 ];
+
+export const VIDEO_CROSSPOST_PLATFORMS: PlatformId[] = [
+  "tiktok",
+  "instagram",
+  "youtube",
+];
+
+export const CAROUSEL_PLATFORMS: Array<{
+  id: PlatformId;
+  label: string;
+  placeholder: string;
+}> = [
+  {
+    id: "instagram",
+    label: "Instagram Carousel",
+    placeholder: "https://www.instagram.com/p/...",
+  },
+  {
+    id: "tiktok",
+    label: "TikTok Photo Carousel",
+    placeholder: "https://www.tiktok.com/@devvvmichaell/photo/...",
+  },
+  {
+    id: "x",
+    label: "X Visual Thread / Post",
+    placeholder: "https://x.com/devvmichael/status/...",
+  },
+  {
+    id: "website",
+    label: "Website / Carousel Link",
+    placeholder: "https://michaelojekunle.dev/...",
+  },
+];
+
+export const SIGNATURE_SERIES: Array<{
+  id: SeriesTypeId;
+  label: string;
+  role: string;
+}> = [
+  {
+    id: "discovery",
+    label: "Discovery",
+    role: "Clear, shareable explanations that bring new people in.",
+  },
+  {
+    id: "trust",
+    label: "Trust",
+    role: "Real build lessons, mistakes, and human stories.",
+  },
+  {
+    id: "authority",
+    label: "Signature POV",
+    role: "Sharp opinions, systems reasoning, and ideas you own.",
+  },
+];
+
+export const SESSION_GOALS: Array<{
+  id: SessionGoalId;
+  label: string;
+  ctaHint: string;
+}> = [
+  {
+    id: "explain_clearly",
+    label: "Explain Clearly",
+    ctaHint: "End with the single clearest takeaway to remember.",
+  },
+  {
+    id: "build_trust",
+    label: "Build Trust",
+    ctaHint: "End with an honest reflection on what changed your mind.",
+  },
+  {
+    id: "share_conviction",
+    label: "Defend POV",
+    ctaHint: "End by inviting thoughtful pushback or debate.",
+  },
+  {
+    id: "spark_curiosity",
+    label: "Spark Replies",
+    ctaHint: "End with one open question listeners actually want to answer.",
+  },
+];
+
+export const DAILY_X_TARGET = 50;
+export const DAILY_VIDEO_TARGET = 2;
 
 export const IDEA_CATEGORIES: Array<{ id: IdeaCategory; label: string; prompt: string }> = [
   { id: "observation", label: "Observation", prompt: "Something subtle you noticed today." },

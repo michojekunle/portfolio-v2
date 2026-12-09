@@ -14,7 +14,6 @@ import {
   Loader2,
   Mic,
   Save,
-  Share2,
   Sparkles,
   Upload,
 } from "lucide-react";
@@ -26,13 +25,16 @@ import {
 } from "@/lib/speaking/dates";
 import {
   AUDIENCE_OPTIONS,
+  CAROUSEL_PLATFORMS,
   DAY90_QUESTIONS,
   getAudienceOption,
   getFormatGuide,
   getPhaseForDay,
-  PUBLISHING_PLATFORMS,
   SCORECARD_DIMENSIONS,
+  SESSION_GOALS,
+  SIGNATURE_SERIES,
   SPEAKING_FORMATS,
+  VIDEO_CROSSPOST_PLATFORMS,
 } from "@/lib/speaking/methodology";
 import {
   computeAssessmentAverage,
@@ -42,21 +44,24 @@ import {
 import { buildDailyCarouselSlides } from "@/lib/speaking/content-bridge";
 import { createEmptySession } from "@/lib/speaking/defaults";
 import { safeMediaOrExternalUrl } from "@/lib/speaking/url";
-import { VIDEO_CATEGORIES } from "@/lib/videos/types";
-import { isVideoEmbedPlatform, validatePlatformUrl } from "@/lib/videos/validation";
+import { isVideoEmbedPlatform } from "@/lib/videos/validation";
 import { writeDraft } from "@/app/tools/carousel-lab/lib/draft-storage";
 import type {
   AudienceTypeId,
   CarouselSlideDraft,
+  ContentKind,
   CurriculumDay,
   DailySession,
   Day90ReportRecord,
   PlatformId,
   PublicationRecord,
   ScorecardDimensionKey,
+  SeriesTypeId,
+  SessionGoalId,
   SpeakingFormatId,
   SpeakingWorkspaceData,
 } from "@/lib/speaking/types";
+import { PublishHub, pubKey } from "./PublishHub";
 import { StatusBadge } from "./StatusBadge";
 import { cn } from "@/lib/utils";
 
@@ -118,13 +123,43 @@ export function DailyWorkspace({ day, data }: DailyWorkspaceProps): React.ReactE
   );
   const [assessmentNotes, setAssessmentNotes] = useState(initialAssessment?.notes ?? "");
   const [hasSavedAssessment, setHasSavedAssessment] = useState(Boolean(initialAssessment));
-  const [pubs, setPubs] = useState<Record<PlatformId, PublicationRecord>>(() => {
-    const map = {} as Record<PlatformId, PublicationRecord>;
-    for (const p of PUBLISHING_PLATFORMS) {
-      const existing = initialPubs.find((item) => item.platform === p.id);
-      map[p.id] = existing ?? {
+  const [pubs, setPubs] = useState<Record<string, PublicationRecord>>(() => {
+    const map: Record<string, PublicationRecord> = {};
+    for (const slotNumber of [1, 2] as const) {
+      for (const platId of VIDEO_CROSSPOST_PLATFORMS) {
+        const k = pubKey(platId, slotNumber, "video");
+        const existing = initialPubs.find(
+          (item) =>
+            item.platform === platId &&
+            (item.slotNumber ?? 1) === slotNumber &&
+            (item.contentKind ?? "video") === "video"
+        );
+        map[k] = existing ?? {
+          dayNumber: day.dayNumber,
+          platform: platId,
+          slotNumber,
+          contentKind: "video",
+          published: false,
+          url: "",
+          caption: "",
+          publishedAt: null,
+          notes: "",
+          videoCategory: "Speaking Challenge",
+          syncToVideos: isVideoEmbedPlatform(platId),
+          siteVideoId: null,
+        };
+      }
+    }
+    for (const p of CAROUSEL_PLATFORMS) {
+      const k = pubKey(p.id, 1, "carousel");
+      const existing = initialPubs.find(
+        (item) => item.platform === p.id && item.contentKind === "carousel"
+      );
+      map[k] = existing ?? {
         dayNumber: day.dayNumber,
         platform: p.id,
+        slotNumber: 1,
+        contentKind: "carousel",
         published: false,
         url: "",
         caption: "",
@@ -282,6 +317,21 @@ export function DailyWorkspace({ day, data }: DailyWorkspaceProps): React.ReactE
     }
   };
 
+  const updatePublication = (
+    key: string,
+    patch: Partial<PublicationRecord>
+  ): void => {
+    setPubs((prev) => {
+      const current = prev[key];
+      if (!current) return prev;
+      return {
+        ...prev,
+        [key]: { ...current, ...patch },
+      };
+    });
+    setPubsDirty(true);
+  };
+
   const persistPublications = async (silent = false): Promise<boolean> => {
     setSavingSection("publications");
     try {
@@ -301,10 +351,13 @@ export function DailyWorkspace({ day, data }: DailyWorkspaceProps): React.ReactE
           const next = { ...prev };
           for (const saved of resData.publications as Array<Record<string, unknown>>) {
             const plat = saved.platform as PlatformId;
-            if (next[plat]) {
-              next[plat] = {
-                ...next[plat],
-                url: String(saved.url ?? next[plat].url),
+            const slotNum = Number(saved.slot_number ?? 1) === 2 ? 2 : 1;
+            const kind = (saved.content_kind as ContentKind) || "video";
+            const k = pubKey(plat, slotNum, kind);
+            if (next[k]) {
+              next[k] = {
+                ...next[k],
+                url: String(saved.url ?? next[k].url),
                 siteVideoId:
                   typeof saved.site_video_id === "string"
                     ? saved.site_video_id
@@ -312,11 +365,11 @@ export function DailyWorkspace({ day, data }: DailyWorkspaceProps): React.ReactE
                 syncToVideos:
                   saved.sync_to_videos !== undefined
                     ? Boolean(saved.sync_to_videos)
-                    : next[plat].syncToVideos,
+                    : next[k].syncToVideos,
                 videoCategory:
                   typeof saved.video_category === "string"
                     ? saved.video_category
-                    : next[plat].videoCategory,
+                    : next[k].videoCategory,
               };
             }
           }
@@ -325,7 +378,7 @@ export function DailyWorkspace({ day, data }: DailyWorkspaceProps): React.ReactE
       }
       setPubsDirty(false);
       if (!silent) {
-        toast.success("Publishing links & /videos sync saved");
+        toast.success("Distribution & /videos sync saved");
         router.refresh();
       }
       return true;
@@ -334,6 +387,22 @@ export function DailyWorkspace({ day, data }: DailyWorkspaceProps): React.ReactE
       return false;
     } finally {
       setSavingSection(null);
+    }
+  };
+
+  const handleSaveDistribution = async (): Promise<void> => {
+    if (!pubsDirty && !sessionDirty) {
+      toast.success("Distribution & X takes already up to date");
+      return;
+    }
+    const pubOk = pubsDirty ? await persistPublications(true) : true;
+    if (!pubOk) return;
+    const sessOk = sessionDirty
+      ? await persistSession(undefined, "publications", true)
+      : true;
+    if (sessOk) {
+      toast.success("Distribution, /videos sync & X takes saved");
+      router.refresh();
     }
   };
 
@@ -363,32 +432,32 @@ export function DailyWorkspace({ day, data }: DailyWorkspaceProps): React.ReactE
   };
 
   const persistAllDirtySections = async (overrideSession?: Partial<DailySession>): Promise<boolean> => {
-    const tasks: Array<Promise<boolean>> = [];
-    if (sessionDirty || overrideSession) {
-      tasks.push(
-        persistSession(
-          overrideSession,
-          overrideSession?.status === "completed" ? "complete" : "all",
-          true
-        )
-      );
-    }
+    const preTasks: Array<Promise<boolean>> = [];
     if (assessmentDirty) {
-      tasks.push(persistAssessment(true));
+      preTasks.push(persistAssessment(true));
     }
     if (pubsDirty) {
-      tasks.push(persistPublications(true));
+      preTasks.push(persistPublications(true));
     }
     if (day.isFinalDay && day90Dirty) {
-      tasks.push(persistDay90(true));
+      preTasks.push(persistDay90(true));
     }
-    if (tasks.length === 0) return true;
-    const results = await Promise.all(tasks);
-    const allOk = results.every(Boolean);
-    if (allOk) {
-      router.refresh();
+    if (preTasks.length > 0) {
+      const preResults = await Promise.all(preTasks);
+      if (!preResults.every(Boolean)) {
+        return false;
+      }
     }
-    return allOk;
+    if (sessionDirty || overrideSession) {
+      const sessionOk = await persistSession(
+        overrideSession,
+        overrideSession?.status === "completed" ? "complete" : "all",
+        true
+      );
+      if (!sessionOk) return false;
+    }
+    router.refresh();
+    return true;
   };
 
   const handleUploadTake = async (
@@ -546,6 +615,7 @@ export function DailyWorkspace({ day, data }: DailyWorkspaceProps): React.ReactE
     publish: Boolean(
       session.status === "completed" ||
         session.practiceOnly ||
+        (session.xTakesCount ?? 0) > 0 ||
         Object.values(pubs).some((p) => p.published)
     ),
   };
@@ -813,6 +883,41 @@ export function DailyWorkspace({ day, data }: DailyWorkspaceProps): React.ReactE
               placeholder="A real build moment, bug, story, or analogy..."
               className="w-full rounded-[4px] border border-(--rule) bg-(--bg) p-3 text-base sm:text-sm text-(--ink) focus:border-(--ink) focus:outline-none"
             />
+            {data.voiceBlueprint.anchorStories.length > 0 && (
+              <div className="pt-1 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-(--ink-2)">
+                    Insert Blueprint Anchor Story
+                  </span>
+                  <Link
+                    href="/speaking/blueprint"
+                    className="font-mono text-[10px] text-(--ink-2) hover:text-(--ink) no-underline"
+                  >
+                    Edit stories →
+                  </Link>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {data.voiceBlueprint.anchorStories.map((story) => (
+                    <button
+                      key={story.id}
+                      type="button"
+                      onClick={() => {
+                        const snippet = `${story.title}: ${story.summary}`;
+                        updateSession({
+                          premExample: session.premExample.trim()
+                            ? `${session.premExample.trim()}\n\n${snippet}`
+                            : snippet,
+                        });
+                        toast.success(`Inserted "${story.title}" into PREM Example`);
+                      }}
+                      className="rounded-[4px] border border-(--rule) bg-(--bg) px-2.5 py-1 text-xs text-(--ink-2) hover:border-(--ink) hover:text-(--ink) cursor-pointer"
+                    >
+                      + {story.title}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -934,6 +1039,91 @@ export function DailyWorkspace({ day, data }: DailyWorkspaceProps): React.ReactE
           </div>
         </section>
       </div>
+
+      {/* Signature Series & Session Goal */}
+      <section className="rounded-[6px] border border-(--rule) bg-(--paper) p-6 space-y-5">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-normal text-(--ink) m-0">
+                Signature Series
+              </h2>
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-(--ink-2)">
+                Channel Track
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="group" aria-label="Select signature series">
+              {SIGNATURE_SERIES.map((series) => {
+                const active = (session.seriesType ?? "discovery") === series.id;
+                return (
+                  <button
+                    key={series.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => updateSession({ seriesType: series.id as SeriesTypeId })}
+                    className={cn(
+                      "rounded-[4px] border px-3 py-2 min-h-[42px] text-left cursor-pointer transition-colors",
+                      active
+                        ? "border-(--ink) bg-(--ink) text-(--bg)"
+                        : "border-(--rule) bg-(--bg) text-(--ink-2) hover:text-(--ink)"
+                    )}
+                  >
+                    <div className="text-xs font-medium">{series.label}</div>
+                    <div
+                      className={cn(
+                        "text-[11px] mt-0.5 leading-snug",
+                        active ? "text-(--bg)/80" : "text-(--ink-2)"
+                      )}
+                    >
+                      {series.role}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-normal text-(--ink) m-0">
+                Session Goal
+              </h2>
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-(--ink-2)">
+                Single Objective
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Select session goal">
+              {SESSION_GOALS.map((goal) => {
+                const active = (session.sessionGoal ?? "explain_clearly") === goal.id;
+                return (
+                  <button
+                    key={goal.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => updateSession({ sessionGoal: goal.id as SessionGoalId })}
+                    className={cn(
+                      "rounded-[4px] border px-3 py-2 min-h-[42px] text-left cursor-pointer transition-colors",
+                      active
+                        ? "border-(--ink) bg-(--ink) text-(--bg)"
+                        : "border-(--rule) bg-(--bg) text-(--ink-2) hover:text-(--ink)"
+                    )}
+                  >
+                    <div className="text-xs font-medium">{goal.label}</div>
+                    <div
+                      className={cn(
+                        "text-[11px] mt-0.5 leading-snug",
+                        active ? "text-(--bg)/80" : "text-(--ink-2)"
+                      )}
+                    >
+                      {goal.ctaHint}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
 
           {stage === "prepare" && (
             <div className="flex items-center justify-end gap-3 pt-1">
@@ -1529,258 +1719,20 @@ export function DailyWorkspace({ day, data }: DailyWorkspaceProps): React.ReactE
       </>
       )}
 
-      {/* 9. Publishing Tracker & Completion */}
+      {/* 9. Publishing Hub & Completion */}
       {showPublish && (
       <>
-      <section className="rounded-[6px] border border-(--rule) bg-(--paper) p-4 sm:p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Share2 className="h-4 w-4 text-(--ink-2)" aria-hidden="true" />
-            <h2 className="font-display text-xl font-normal text-(--ink) m-0">
-              Publishing Tracker
-            </h2>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/speaking/progress#videos-manager"
-              className="inline-flex items-center gap-1 rounded-[4px] border border-(--rule) bg-(--bg) px-3 py-2 min-h-[38px] text-xs font-medium text-(--ink-2) hover:text-(--ink) no-underline"
-            >
-              Review /videos
-            </Link>
-            <button
-              type="button"
-              onClick={() => void persistPublications()}
-              disabled={savingSection === "publications"}
-              className="inline-flex items-center gap-1.5 rounded-[4px] border border-(--rule) bg-(--bg) px-3.5 py-2 min-h-[38px] text-xs font-medium text-(--ink) cursor-pointer hover:border-(--ink)"
-            >
-              {savingSection === "publications" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Save className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              Save Publishing Links
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {PUBLISHING_PLATFORMS.map((plat) => {
-            const p = pubs[plat.id];
-            const isVideo = isVideoEmbedPlatform(plat.id);
-            const urlCheck = p.url.trim()
-              ? validatePlatformUrl(plat.id, p.url)
-              : p.published
-              ? { ok: false as const, error: `Enter a valid ${plat.label} URL to publish.` }
-              : { ok: true as const, normalizedUrl: "" };
-            return (
-              <div
-                key={plat.id}
-                className="rounded-[4px] border border-(--rule-2) bg-(--bg) p-4 space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-(--ink)">{plat.label}</span>
-                      {isVideo && p.siteVideoId && (
-                        <Link
-                          href="/speaking/progress#videos-manager"
-                          className="rounded-full border border-(--good)/35 bg-(--good)/12 px-2 py-0.5 font-mono text-[11px] text-(--good) no-underline hover:underline"
-                        >
-                          On /videos
-                        </Link>
-                      )}
-                    </div>
-                    <div className="text-[11px] text-(--ink-2)">{plat.purpose}</div>
-                  </div>
-                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-(--ink) cursor-pointer shrink-0">
-                    <input
-                      type="checkbox"
-                      checked={p.published}
-                      onChange={(e) => {
-                        setPubs((prev) => ({
-                          ...prev,
-                          [plat.id]: { ...p, published: e.target.checked },
-                        }));
-                        setPubsDirty(true);
-                      }}
-                      className="accent-(--ink)"
-                    />
-                    Published
-                  </label>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px] gap-2">
-                  <input
-                    type="url"
-                    aria-label={`${plat.label} publication URL`}
-                    aria-invalid={!urlCheck.ok}
-                    value={p.url}
-                    onChange={(e) => {
-                      setPubs((prev) => ({
-                        ...prev,
-                        [plat.id]: { ...p, url: e.target.value },
-                      }));
-                      setPubsDirty(true);
-                    }}
-                    placeholder={plat.placeholder}
-                    className={cn(
-                      "w-full rounded-[4px] border bg-(--paper) px-2.5 py-2 text-base sm:text-xs text-(--ink)",
-                      !urlCheck.ok ? "border-destructive" : "border-(--rule)"
-                    )}
-                  />
-                  <input
-                    type="date"
-                    aria-label={`${plat.label} publication date`}
-                    value={p.publishedAt ? p.publishedAt.slice(0, 10) : ""}
-                    onChange={(e) => {
-                      setPubs((prev) => ({
-                        ...prev,
-                        [plat.id]: {
-                          ...p,
-                          publishedAt: e.target.value
-                            ? `${e.target.value}T12:00:00.000Z`
-                            : null,
-                        },
-                      }));
-                      setPubsDirty(true);
-                    }}
-                    className="w-full rounded-[4px] border border-(--rule) bg-(--paper) px-2 py-2 font-mono text-base sm:text-[11px] text-(--ink)"
-                  />
-                </div>
-                {!urlCheck.ok && (
-                  <p className="text-[11px] text-destructive m-0">{urlCheck.error}</p>
-                )}
-                {isVideo && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <label className="inline-flex items-center gap-1.5 text-xs text-(--ink-2) cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={p.syncToVideos ?? true}
-                        onChange={(e) => {
-                          setPubs((prev) => ({
-                            ...prev,
-                            [plat.id]: { ...p, syncToVideos: e.target.checked },
-                          }));
-                          setPubsDirty(true);
-                        }}
-                        className="accent-(--ink)"
-                      />
-                      Load onto /videos
-                    </label>
-                    <select
-                      value={p.videoCategory ?? "Speaking Challenge"}
-                      aria-label={`${plat.label} /videos category`}
-                      onChange={(e) => {
-                        setPubs((prev) => ({
-                          ...prev,
-                          [plat.id]: { ...p, videoCategory: e.target.value },
-                        }));
-                        setPubsDirty(true);
-                      }}
-                      className="rounded-[4px] border border-(--rule) bg-(--paper) px-2 py-1 text-base sm:text-xs text-(--ink)"
-                    >
-                      {VIDEO_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-                <input
-                  type="text"
-                  aria-label={`${plat.label} caption`}
-                  value={p.caption}
-                  onChange={(e) => {
-                    setPubs((prev) => ({
-                      ...prev,
-                      [plat.id]: { ...p, caption: e.target.value },
-                    }));
-                    setPubsDirty(true);
-                  }}
-                  placeholder="Caption / post text (optional)"
-                  className="w-full rounded-[4px] border border-(--rule) bg-(--paper) px-2.5 py-2 text-base sm:text-xs text-(--ink)"
-                />
-                <input
-                  type="text"
-                  aria-label={`${plat.label} notes`}
-                  value={p.notes}
-                  onChange={(e) => {
-                    setPubs((prev) => ({
-                      ...prev,
-                      [plat.id]: { ...p, notes: e.target.value },
-                    }));
-                    setPubsDirty(true);
-                  }}
-                  placeholder="Optional notes (e.g. feedback or conversation started)"
-                  className="w-full rounded-[4px] border border-(--rule) bg-(--paper) px-2.5 py-2 text-base sm:text-xs text-(--ink)"
-                />
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Practice-only, Public toggle, Audience interactions, and Complete Day CTA */}
-        <div className="pt-4 border-t border-(--rule-2) flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-5">
-            <label className="inline-flex items-center gap-2 text-xs text-(--ink) cursor-pointer">
-              <input
-                type="checkbox"
-                checked={session.practiceOnly}
-                onChange={(e) => updateSession({ practiceOnly: e.target.checked })}
-                className="accent-(--ink)"
-              />
-              Mark as practice-only
-            </label>
-            <label className="inline-flex items-center gap-2 text-xs text-(--ink) cursor-pointer">
-              <input
-                type="checkbox"
-                checked={session.isPublic}
-                onChange={(e) => updateSession({ isPublic: e.target.checked })}
-                className="accent-(--ink)"
-              />
-              Archive summary as public-ready
-            </label>
-            <label className="inline-flex items-center gap-2 text-xs text-(--ink-2)">
-              Conversations logged:
-              <input
-                type="number"
-                min={0}
-                max={1000}
-                value={session.audienceInteractionsCount || 0}
-                onChange={(e) =>
-                  updateSession({
-                    audienceInteractionsCount: Number(e.target.value) || 0,
-                  })
-                }
-                className="w-20 rounded-[4px] border border-(--rule) bg-(--bg) px-2 py-1.5 font-mono text-base sm:text-xs tabular-nums text-(--ink)"
-              />
-            </label>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void handleToggleComplete()}
-            disabled={savingSection === "complete"}
-            className={cn(
-              "w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-[6px] px-5 py-3 min-h-[48px] text-sm font-medium cursor-pointer transition-all",
-              session.status === "completed"
-                ? "border border-(--good) bg-(--good)/15 text-(--good)"
-                : "bg-(--ink) text-(--bg) hover:opacity-90"
-            )}
-          >
-            {savingSection === "complete" ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : session.status === "completed" ? (
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Check className="h-4 w-4" aria-hidden="true" />
-            )}
-            {session.status === "completed"
-              ? `Day ${day.dayNumber} Completed`
-              : `Mark Day ${day.dayNumber} Complete`}
-          </button>
-        </div>
-      </section>
+      <PublishHub
+        day={day}
+        session={session}
+        blueprint={data.voiceBlueprint}
+        publications={pubs}
+        savingSection={savingSection}
+        onUpdateSession={updateSession}
+        onUpdatePublication={updatePublication}
+        onSaveDistribution={handleSaveDistribution}
+        onToggleComplete={handleToggleComplete}
+      />
 
       {stage === "publish" && (
         <div className="flex items-center justify-start pt-1">

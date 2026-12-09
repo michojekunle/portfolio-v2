@@ -27,6 +27,41 @@ export type DayStatus =
 
 export type PlatformId = "instagram" | "tiktok" | "x" | "youtube" | "website";
 
+export type SeriesTypeId = "discovery" | "trust" | "authority";
+
+export type SessionGoalId =
+  | "explain_clearly"
+  | "build_trust"
+  | "share_conviction"
+  | "spark_curiosity";
+
+export type ContentKind = "video" | "carousel" | "post";
+
+export interface XTakeEntry {
+  id: string;
+  text: string;
+  url?: string;
+  createdAt: string;
+}
+
+export interface AnchorStoryItem {
+  id: string;
+  title: string;
+  lesson: string;
+  summary: string;
+}
+
+export interface VoiceBlueprintRecord {
+  positioning: string;
+  targetAudience: string;
+  storyFourLines: string;
+  industryContrarian: string;
+  startingPoint: string;
+  anchorStories: AnchorStoryItem[];
+  primaryPlatforms: PlatformId[];
+  updatedAt: string | null;
+}
+
 export type IdeaCategory =
   | "observation"
   | "question"
@@ -151,6 +186,10 @@ export interface DailySession {
   premMeaning: string;
   selectedAudience: AudienceTypeId;
   selectedFormat: SpeakingFormatId;
+  seriesType: SeriesTypeId;
+  sessionGoal: SessionGoalId;
+  xTakesCount: number;
+  xTakes: XTakeEntry[];
   dailyLearningSummary: string;
   linkedBuildingIds: string[];
   linkedBookIds: string[];
@@ -189,6 +228,8 @@ export interface PublicationRecord {
   id?: string;
   dayNumber: number;
   platform: PlatformId;
+  slotNumber?: 1 | 2;
+  contentKind?: ContentKind;
   published: boolean;
   url: string;
   caption: string;
@@ -292,6 +333,7 @@ export interface SpeakingWorkspaceData {
   weeklyReviews: Record<number, WeeklyReviewRecord>;
   ideas: IdeaBankItem[];
   day90Report: Day90ReportRecord | null;
+  voiceBlueprint: VoiceBlueprintRecord;
   portfolioContext: PortfolioContextItem[];
   publicPublishedEntries: PublicPublishedEntry[];
   siteVideos: import("@/lib/videos/types").SiteVideo[];

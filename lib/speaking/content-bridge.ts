@@ -3,7 +3,9 @@ import type {
   CurriculumDay,
   DailySession,
   PortfolioContextItem,
+  VoiceBlueprintRecord,
 } from "./types";
+import { SESSION_GOALS, SIGNATURE_SERIES } from "./methodology";
 
 /**
  * Deterministically builds clean, high-signal Instagram/X carousel slides from
@@ -153,4 +155,58 @@ export function buildWeeklyArticleDraft(params: {
   const excerpt = `Weekly synthesis from Week ${weekNumber} of 90 Days of Speaking (${weekTitle}), connecting daily speaking practice with active builds and reading.`;
 
   return { title, slug, excerpt, content };
+}
+
+/**
+ * Distills a spoken session's PREM + Daily Learning + Series/Goal into a
+ * ready-to-paste Hook, Closing CTA, and Caption without scripting the talk itself.
+ */
+export function distillHookAndCaption(params: {
+  day: CurriculumDay;
+  session: DailySession;
+  blueprint?: VoiceBlueprintRecord;
+}): {
+  hook: string;
+  cta: string;
+  caption: string;
+  xOpener: string;
+} {
+  const { day, session, blueprint } = params;
+  const series =
+    SIGNATURE_SERIES.find((s) => s.id === session.seriesType) ??
+    SIGNATURE_SERIES[0];
+  const goal =
+    SESSION_GOALS.find((g) => g.id === session.sessionGoal) ??
+    SESSION_GOALS[3];
+
+  const corePoint =
+    session.premPoint.trim() ||
+    session.dailyLearningSummary.trim() ||
+    day.description;
+  const example = session.premExample.trim();
+  const meaning =
+    session.premMeaning.trim() || session.reflectionWhatLearned.trim();
+
+  const hook =
+    corePoint.length > 140 ? `${corePoint.slice(0, 137)}...` : corePoint;
+
+  const cta = meaning
+    ? `${meaning} What's your take?`
+    : `${day.thinkingPrompts[0] ?? goal.ctaHint}`;
+
+  const captionParts = [
+    `Day ${day.dayNumber}/90 (${series.label}) — ${day.topic}`,
+    "",
+    corePoint,
+    example ? `\nExample: ${example}` : "",
+    meaning ? `\nTakeaway: ${meaning}` : "",
+    "",
+    cta,
+    blueprint?.positioning ? `\n— ${blueprint.positioning}` : "",
+  ].filter((part) => part !== "");
+
+  const caption = captionParts.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const xOpener = `${corePoint}${meaning ? `\n\n${meaning}` : ""}`.slice(0, 275);
+
+  return { hook, cta, caption, xOpener };
 }

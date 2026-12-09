@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -80,6 +80,18 @@ export function JournalHubView({
   const [savingReview, setSavingReview] = useState(false);
   const [exportingArticle, setExportingArticle] = useState(false);
   const [exportedEditorUrl, setExportedEditorUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTab(
+      initialTab === "ideas" || initialTab === "reviews" ? initialTab : "journal"
+    );
+  }, [initialTab]);
+
+  useEffect(() => {
+    if (initialWeek && initialWeek >= 1 && initialWeek <= 13) {
+      setSelectedWeek(initialWeek);
+    }
+  }, [initialWeek]);
 
   const weeklyAnalytics = useMemo(
     () =>
