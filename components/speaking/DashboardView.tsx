@@ -499,7 +499,7 @@ export function DashboardView({ data }: DashboardViewProps): React.ReactElement 
 
               <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.12em] text-(--ink-2) gap-2 flex-wrap">
                 <span>{phaseLabelShort}</span>
-                <span className="tabular-nums">30 NOV 2026 – 27 FEB 2027</span>
+                <span className="tabular-nums">14 DEC 2026 – 13 MAR 2027</span>
               </div>
 
               {dailyOutputPulse}
@@ -529,7 +529,7 @@ export function DashboardView({ data }: DashboardViewProps): React.ReactElement 
               <div className="flex items-center justify-between gap-2">
                 <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-(--ink-2) tabular-nums">
                   {data.programmeState === "before"
-                    ? `STARTS MON, NOV 30 · DAY ${paddedDay}`
+                    ? `STARTS MON, DEC 14 · DAY ${paddedDay}`
                     : `TODAY · DAY ${paddedDay}`}
                 </div>
                 <span

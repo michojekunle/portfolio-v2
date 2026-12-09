@@ -110,4 +110,14 @@ create policy "speaking_voice_blueprint_owner" on speaking_voice_blueprint
   using (coalesce(auth.jwt() ->> 'email', '') = 'info@michaelojekunle.dev')
   with check (coalesce(auth.jwt() ->> 'email', '') = 'info@michaelojekunle.dev');
 
+-- 5. Shift programme dates to Mon Dec 14, 2026 -> Sat Mar 13, 2027
+update speaking_programme
+  set start_date = '2026-12-14',
+      end_date = '2027-03-13'
+  where id = '90-days-of-speaking';
+
+-- Two-step shift prevents temporary unique collision on speaking_curriculum_days.date
+update speaking_curriculum_days set date = date + 1000;
+update speaking_curriculum_days set date = date '2026-12-14' + (day_number - 1);
+
 notify pgrst, 'reload schema';

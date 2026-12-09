@@ -30,7 +30,7 @@ describe("Speaking Ledger Analytics & Content Bridge", () => {
       publications: {},
       weeklyChallenges: emptyChallenges,
       weeklyReviews: {},
-      todayDateStr: "2026-11-30",
+      todayDateStr: "2026-12-14",
     });
 
     expect(metrics.daysCompleted).toBe(0);
@@ -119,7 +119,7 @@ describe("Speaking Ledger Analytics & Content Bridge", () => {
             published: true,
             url: "https://youtube.com/watch?v=day1",
             caption: "",
-            publishedAt: "2026-11-30T18:00:00Z",
+            publishedAt: "2026-12-14T18:00:00Z",
             notes: "",
           },
         ],
@@ -135,7 +135,7 @@ describe("Speaking Ledger Analytics & Content Bridge", () => {
         },
       },
       weeklyReviews: {},
-      todayDateStr: "2026-11-30",
+      todayDateStr: "2026-12-14",
     });
 
     expect(metrics.daysCompleted).toBe(2);
@@ -234,7 +234,7 @@ describe("Speaking Ledger Analytics & Content Bridge", () => {
       publications: {},
       weeklyChallenges: emptyChallenges,
       weeklyReviews: {},
-      todayDateStr: "2026-11-30",
+      todayDateStr: "2026-12-14",
     });
     expect(metrics.totalXTakes).toBe(24);
   });
