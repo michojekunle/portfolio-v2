@@ -159,4 +159,15 @@ describe("runDigestJob group nudges", () => {
     });
     expect((await runDigestJob(d)).nudges.failed).toBe(1);
   });
+
+  it("still delivers the email fallback when group nudge push throws", async () => {
+    const d = deps([nudgeRow({ email: true })], SATURDAY_7PM, {
+      sendPush: vi.fn(async () => {
+        throw new Error("stale endpoint");
+      }),
+    });
+    const result = await runDigestJob(d);
+    expect(result.nudges).toEqual({ due: 1, sent: 1, failed: 0 });
+    expect(d.sent[0]).toMatch(/^email:/);
+  });
 });

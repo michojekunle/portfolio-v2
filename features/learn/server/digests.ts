@@ -129,15 +129,30 @@ export async function runDigestJob(deps: DigestJobDeps): Promise<DigestResult> {
 
         const message: DigestMessage = groupNudgeMessage(row.language, streak);
         let delivered = false;
+        let channelError: unknown = null;
         if (row.push_subscription) {
-          const outcome = await deps.sendPush(row.push_subscription, message);
-          if (outcome === "gone") await deps.clearPush(row.user_id, row.language);
-          else if (outcome === "sent") delivered = true;
+          try {
+            const outcome = await deps.sendPush(row.push_subscription, message);
+            if (outcome === "gone") await deps.clearPush(row.user_id, row.language);
+            else if (outcome === "sent") delivered = true;
+          } catch (error) {
+            channelError = error;
+            console.error(`[learn/digests] nudge push failed (${row.language})`, error instanceof Error ? error.message : error);
+          }
         }
-        if (row.email && (await deps.sendEmail(row.user_id, message)) === "sent") delivered = true;
+        if (row.email) {
+          try {
+            if ((await deps.sendEmail(row.user_id, message)) === "sent") delivered = true;
+          } catch (error) {
+            channelError = error;
+            console.error(`[learn/digests] nudge email failed (${row.language})`, error instanceof Error ? error.message : error);
+          }
+        }
         if (delivered) {
           nudges.sent += 1;
           await recordSent("nudge", row, () => deps.markNudge(row.user_id, row.language, today));
+        } else if (channelError !== null) {
+          nudges.failed += 1;
         }
       } catch (error) {
         nudges.failed += 1;

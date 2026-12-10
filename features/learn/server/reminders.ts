@@ -152,12 +152,26 @@ export async function runReminderJob(deps: ReminderJobDeps): Promise<ReminderJob
 
         const message = REMINDER_COPY[row.language];
         let delivered = false;
+        let channelError: unknown = null;
         if (row.push_subscription) {
-          const outcome = await deps.sendPush(row.push_subscription, message);
-          if (outcome === "gone") await deps.clearPush(row.user_id, row.language);
-          else if (outcome === "sent") delivered = true;
+          try {
+            const outcome = await deps.sendPush(row.push_subscription, message);
+            if (outcome === "gone") await deps.clearPush(row.user_id, row.language);
+            else if (outcome === "sent") delivered = true;
+          } catch (error) {
+            channelError = error;
+            console.error(`[learn/reminders] push failed (${row.language})`, error instanceof Error ? error.message : error);
+          }
         }
-        if (row.email && (await deps.sendEmail(row.user_id, message)) === "sent") delivered = true;
+        // Always attempt email even if push failed — a stale push subscription must never suppress the email fallback.
+        if (row.email) {
+          try {
+            if ((await deps.sendEmail(row.user_id, message)) === "sent") delivered = true;
+          } catch (error) {
+            channelError = error;
+            console.error(`[learn/reminders] email failed (${row.language})`, error instanceof Error ? error.message : error);
+          }
+        }
         if (delivered) {
           sent += 1;
           try {
@@ -166,6 +180,8 @@ export async function runReminderJob(deps: ReminderJobDeps): Promise<ReminderJob
             // Already delivered: don't report a failed send, but flag the missing record.
             console.error(`[learn/reminders] sent but could not be recorded (${row.language})`, error instanceof Error ? error.message : error);
           }
+        } else if (channelError !== null) {
+          failed += 1;
         }
       } catch (error) {
         failed += 1;

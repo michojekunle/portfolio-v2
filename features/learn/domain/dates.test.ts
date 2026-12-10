@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { daysBetween, endOfLocalDay, isValidTimeZone, localDateString, resolveTimeZone } from "./dates";
+import {
+  addDays,
+  daysBetween,
+  endOfLocalDay,
+  isoWeekDates,
+  isoWeekday,
+  isValidTimeZone,
+  localDateString,
+  monthCalendarCells,
+  resolveTimeZone,
+  startOfIsoWeek,
+} from "./dates";
 
 describe("localDateString", () => {
   it("rolls Lagos (UTC+1) to the next day an hour before UTC does", () => {
@@ -63,5 +74,30 @@ describe("timezone validation", () => {
     expect(isValidTimeZone("Africa/Lagos")).toBe(true);
     expect(isValidTimeZone("Mars/Olympus")).toBe(false);
     expect(resolveTimeZone(null)).toBe("UTC");
+  });
+});
+
+describe("calendar and ISO week helpers", () => {
+  it("computes Mon-Sun ISO week dates around any date", () => {
+    // 2026-12-10 is a Thursday (weekday 4)
+    expect(isoWeekday("2026-12-10")).toBe(4);
+    expect(startOfIsoWeek("2026-12-10")).toBe("2026-12-07");
+    expect(isoWeekDates("2026-12-10")).toEqual([
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-12",
+      "2026-12-13",
+    ]);
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+  });
+
+  it("builds a complete Mon-Sun padded month grid", () => {
+    const dec2026 = monthCalendarCells(2026, 11);
+    expect(dec2026.length).toBeGreaterThanOrEqual(35);
+    expect(isoWeekday(dec2026[0].date)).toBe(1);
+    expect(dec2026.filter((c) => c.inMonth)).toHaveLength(31);
   });
 });

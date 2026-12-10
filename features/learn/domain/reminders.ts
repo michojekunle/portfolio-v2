@@ -1,6 +1,6 @@
 import { localDateString } from "./dates";
 
-/** Times offered in settings. Hourly, because the reminder job runs once an hour. */
+/** Times offered in settings (on the hour in the learner's local timezone). */
 export const REMINDER_TIMES = ["07:00", "08:00", "12:00", "18:00", "20:00", "21:00", "22:00"] as const;
 export type ReminderTime = (typeof REMINDER_TIMES)[number];
 
@@ -21,10 +21,13 @@ export function localHour(timezone: string, now: Date): number {
   return Number(hour);
 }
 
+/** How many hours past `wantedHour` a delayed/skipped hourly run may still deliver that day's reminder. */
+export const REMINDER_CATCHUP_HOURS = 3;
+
 /**
- * Send now? Yes when it is the learner's chosen hour where they live, today's
- * page isn't done yet, and nothing was sent today. Hour granularity matches
- * the hourly job; a missed run simply means no nag that day, never two.
+ * Send now? Yes when the learner's local hour is within `[wantedHour, wantedHour + REMINDER_CATCHUP_HOURS]`,
+ * today's page isn't done yet, and nothing was sent today. A catch-up window prevents GitHub Actions
+ * top-of-hour jitter or a single skipped cron run from dropping the reminder all day.
  */
 export function isReminderDue(state: ReminderState, now: Date): boolean {
   const [hourText] = state.time.split(":");
@@ -35,5 +38,6 @@ export function isReminderDue(state: ReminderState, now: Date): boolean {
   if (state.lastSentOn === today) return false;
   if (state.lastNudgeOn === today) return false;
   if (state.lastCompletedOn === today) return false;
-  return localHour(state.timezone, now) === wantedHour;
+  const hour = localHour(state.timezone, now);
+  return hour >= wantedHour && hour <= Math.min(23, wantedHour + REMINDER_CATCHUP_HOURS);
 }

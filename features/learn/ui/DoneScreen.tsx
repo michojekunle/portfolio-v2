@@ -1,18 +1,22 @@
 "use client";
 
 import { useLang } from "./lang-context";
-import type { ReactElement } from "react";
-import { Download, Flame, MessageSquare, Share, Snowflake } from "lucide-react";
+import { useState, type ReactElement } from "react";
+import { CalendarDays, Download, Flame, MessageSquare, Share, Snowflake, Sparkles } from "lucide-react";
 import type { Stage } from "../domain/progression";
+import { MAX_FREEZES } from "../domain/streak";
 import { TRACKS, type SprintProgress, type TrackId } from "../domain/tracks";
 import type { CompletePayload } from "../server/service";
-import { ActionButton, QuietButton } from "./primitives";
+import { ActionButton, OutlineButton, QuietButton } from "./primitives";
 import type { Copy } from "./copy";
+import { StreakCalendarModal } from "./StreakCalendarModal";
+import { StreakCelebration } from "./StreakCelebration";
 import type { InstallState } from "./use-install";
 
 interface Props {
   /** `null` for a guest session, which isn't saved. */
   readonly result: CompletePayload | null;
+  readonly today?: string;
   readonly onClose: () => void;
   readonly onSignIn: () => void;
   readonly install: InstallState;
@@ -71,8 +75,11 @@ function verdict(copy: Copy, recallRate: number | null): string {
   return copy.keepGoing;
 }
 
-export function DoneScreen({ result, onClose, onSignIn, install, unlocked, track = "general", sprintProgress, onOpenRoleplay }: Props): ReactElement {
+export function DoneScreen({ result, today, onClose, onSignIn, install, unlocked, track = "general", sprintProgress, onOpenRoleplay }: Props): ReactElement {
   const { copy, pack } = useLang();
+  const [celebrating, setCelebrating] = useState(() => result !== null && !result.alreadyCompleted);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+
   if (result === null) {
     return (
       <div className="fr-sheet">
@@ -99,11 +106,46 @@ export function DoneScreen({ result, onClose, onSignIn, install, unlocked, track
     );
   }
 
-  const { streak, stats, tomorrowDue } = result;
+  const { streak, stats, tomorrowDue, streakCalendar } = result;
   const recallRate = stats.reviews > 0 ? Math.round((stats.recalled / stats.reviews) * 100) : null;
+  const todayStr =
+    today ??
+    [...streakCalendar.thisWeek.days]
+      .reverse()
+      .find((d) => d.status === "done" || d.status === "today_pending")?.date ??
+    streakCalendar.thisWeek.days[0]?.date ??
+    new Date().toISOString().slice(0, 10);
 
   return (
     <div className="fr-sheet">
+      {celebrating ? (
+        <StreakCelebration
+          previousCurrent={streak.previousCurrent}
+          current={streak.current}
+          longest={streak.longest}
+          previousFreezes={streak.previousFreezes}
+          freezes={streak.freezes}
+          freezeEarned={streak.freezeEarned}
+          earnedReason={streak.earnedReason}
+          freezesUsed={streak.freezesUsed}
+          perfectWeekUnlocked={streak.perfectWeekUnlocked}
+          calendar={streakCalendar}
+          today={todayStr}
+          onContinue={() => setCelebrating(false)}
+          onOpenCalendar={() => {
+            setCelebrating(false);
+            setCalendarOpen(true);
+          }}
+        />
+      ) : null}
+      {calendarOpen ? (
+        <StreakCalendarModal
+          today={todayStr}
+          streak={streak}
+          calendar={streakCalendar}
+          onClose={() => setCalendarOpen(false)}
+        />
+      ) : null}
       <main className="fr-enter flex flex-1 flex-col justify-center py-10">
         <p className="fr-ui text-sm leading-8 text-(--fr-soft)">{result.alreadyCompleted ? "Extra page — saved, streak unchanged." : "Page saved."}</p>
         <p className="fr-mark text-[40px] leading-[48px]">
@@ -118,6 +160,22 @@ export function DoneScreen({ result, onClose, onSignIn, install, unlocked, track
           <p className="fr-ui text-base text-(--fr-soft)">
             day{streak.current === 1 ? "" : "s"} in a row{streak.current === 1 ? " — the first is the hardest" : ""}
           </p>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <OutlineButton onClick={() => setCalendarOpen(true)} className="text-xs">
+            <CalendarDays className="size-3.5" aria-hidden="true" />
+            {streakCalendar.thisWeek.isPerfectWeek
+              ? "Perfect Week 7/7"
+              : streakCalendar.thisWeek.perfectWeekPossible
+                ? `${streakCalendar.thisWeek.doneCount}/7 this week · ${streakCalendar.thisWeek.remainingCount} left`
+                : `${streakCalendar.thisWeek.doneCount}/7 this week · streak alive`}
+            {" · "}
+            {streak.freezes}/{MAX_FREEZES} freezes
+          </OutlineButton>
+          <QuietButton onClick={() => setCelebrating(true)} className="text-xs">
+            <Sparkles className="size-3.5 text-(--fr-mark)" aria-hidden="true" /> Replay celebration
+          </QuietButton>
         </div>
 
         <p className="fr-hand mt-6 max-w-[30ch] text-[22px] leading-8">

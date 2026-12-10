@@ -32,6 +32,7 @@ interface StreakRow {
   streak_freezes: number | null;
   last_completed_date: string | null;
   total_completions: number;
+  frozen_dates?: string[] | null;
 }
 
 export interface Card {
@@ -170,7 +171,7 @@ export function createRepository(db: SupabaseClient, pack: LanguagePack) {
     async getStreak(userId: string): Promise<StreakState> {
       const { data, error } = await db
         .from(t.streaks)
-        .select("current_streak, longest_streak, streak_freezes, last_completed_date, total_completions")
+        .select("current_streak, longest_streak, streak_freezes, last_completed_date, total_completions, frozen_dates")
         .eq("user_id", userId)
         .maybeSingle<StreakRow>();
       if (error) fail("getStreak", error);
@@ -181,6 +182,7 @@ export function createRepository(db: SupabaseClient, pack: LanguagePack) {
         freezes: data.streak_freezes ?? EMPTY_STREAK.freezes,
         lastCompletedDate: data.last_completed_date,
         totalCompletions: data.total_completions,
+        frozenDates: data.frozen_dates ?? [],
       };
     },
 
@@ -193,11 +195,26 @@ export function createRepository(db: SupabaseClient, pack: LanguagePack) {
           streak_freezes: streak.freezes,
           last_completed_date: streak.lastCompletedDate,
           total_completions: streak.totalCompletions,
+          frozen_dates: streak.frozenDates ?? [],
           updated_at: new Date().toISOString(),
         },
         { onConflict: "user_id" }
       );
       if (error) fail("saveStreak", error);
+    },
+
+    /** Distinct local completion dates (YYYY-MM-DD) since `sinceDate`, ascending. */
+    async listSessionDates(userId: string, sinceDate: string): Promise<readonly string[]> {
+      const { data, error } = await db
+        .from(t.sessions)
+        .select("session_date")
+        .eq("user_id", userId)
+        .gte("session_date", sinceDate)
+        .order("session_date", { ascending: true })
+        .limit(500);
+      if (error) fail("listSessionDates", error);
+      const rows = (data ?? []) as { session_date: string | null }[];
+      return [...new Set(rows.flatMap((row) => (row.session_date ? [row.session_date] : [])))];
     },
 
     async listDueCards(userId: string, dueBefore: Date, limit: number): Promise<Card[]> {

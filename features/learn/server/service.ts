@@ -1,4 +1,4 @@
-import { endOfLocalDay, localDateString, resolveTimeZone } from "../domain/dates";
+import { addDays, endOfLocalDay, localDateString, resolveTimeZone } from "../domain/dates";
 import type { WordAction } from "../domain/schemas";
 import {
   DEFAULT_LEVEL,
@@ -33,7 +33,14 @@ import {
 import { COMMITMENT_STEPS, DEFAULT_COMMITMENT, type Commitment } from "../domain/commitment";
 import { LEVEL_UP_RULES, suggestNextLevel, type LevelSuggestion } from "../domain/level-up";
 import { gradeCard, isRecalled, markKnown, newCardSchedule, practiseAgain } from "../domain/srs";
-import { applyCompletion, viewStreak } from "../domain/streak";
+import {
+  EMPTY_STREAK,
+  applyCompletion,
+  buildStreakCalendar,
+  viewStreak,
+  type FreezeEarnReason,
+  type StreakCalendarData,
+} from "../domain/streak";
 import type { LessonRequest } from "./ai";
 import { AiUnavailableError, SessionNotEligibleError } from "./errors";
 import type { Card, LearnRepository, NewCardInput } from "./repository";
@@ -87,6 +94,7 @@ export interface SessionPayload {
   /** Remaining mid-day lesson refreshes today when switching goal/track before completing today's page. */
   readonly remainingTodayRefreshes: number;
   readonly sprintProgress: SprintProgress;
+  readonly streakCalendar: StreakCalendarData;
   /** Set by the route: whether the learner has Plus (natural voices). Absent for guests. */
   readonly plus?: boolean;
   /** Set when recent sessions show the learner is ready for the next level. Never for guests. */
@@ -95,7 +103,15 @@ export interface SessionPayload {
 
 export interface CompletePayload {
   readonly alreadyCompleted: boolean;
-  readonly streak: StreakDto & { readonly freezesUsed: number; readonly freezeEarned: boolean };
+  readonly streak: StreakDto & {
+    readonly freezesUsed: number;
+    readonly freezeEarned: boolean;
+    readonly earnedReason: FreezeEarnReason;
+    readonly perfectWeekUnlocked: boolean;
+    readonly previousCurrent: number;
+    readonly previousFreezes: number;
+  };
+  readonly streakCalendar: StreakCalendarData;
   readonly stats: { readonly reviews: number; readonly recalled: number; readonly newWords: number };
   readonly tomorrowDue: number;
 }
@@ -148,7 +164,7 @@ export function loadGuestSession(
       goalFocus,
       goalNote: null,
     },
-    streak: { current: 0, longest: 0, freezes: 2, completedToday: false, atRisk: false, totalCompletions: 0 },
+    streak: { current: 0, longest: 0, freezes: 0, completedToday: false, atRisk: false, totalCompletions: 0 },
     due: [],
     dueTotal: 0,
     lesson: fallbackLessonForTrack(pack, track, today, variant),
@@ -156,6 +172,7 @@ export function loadGuestSession(
     estimatedMinutes: estimateMinutes(0),
     remainingTodayRefreshes: 0,
     sprintProgress: computeSprintProgress(track, []),
+    streakCalendar: buildStreakCalendar(EMPTY_STREAK, [], today),
     levelSuggestion: null,
   };
 }
@@ -193,13 +210,14 @@ export async function loadUserSession(
   }
 
   const today = localDateString(timezone, now);
-  const [streakState, dueCards, dueTotal, cachedLesson, recentSessions, recentMissionSlugs] = await Promise.all([
+  const [streakState, dueCards, dueTotal, cachedLesson, recentSessions, recentMissionSlugs, sessionDates] = await Promise.all([
     repo.getStreak(userId),
     repo.listDueCards(userId, endOfLocalDay(timezone, now), MAX_REVIEWS_PER_SESSION),
     repo.countDueCards(userId, endOfLocalDay(timezone, now)),
     repo.getLesson(userId, today),
     repo.listRecentSessions(userId, LEVEL_UP_RULES.window * 2),
     repo.listRecentMissionSlugs(userId, 24),
+    repo.listSessionDates(userId, addDays(today, -120)),
   ]);
 
   let lesson = cachedLesson;
@@ -262,6 +280,7 @@ export async function loadUserSession(
     estimatedMinutes: estimateMinutes(dueCards.length, dailyMinutes),
     remainingTodayRefreshes,
     sprintProgress: computeSprintProgress(track, recentMissionSlugs),
+    streakCalendar: buildStreakCalendar(streakState, sessionDates, today),
     levelSuggestion: stored === null ? null : suggestNextLevel(level, recentSessions),
   };
 }
@@ -331,7 +350,10 @@ export async function completeUserSession(
   const today = localDateString(timezone, now);
   const tomorrowEnd = endOfLocalDay(timezone, new Date(endOfLocalDay(timezone, now).getTime() + 1));
 
-  const streakState = await repo.getStreak(userId);
+  const [streakState, sessionDatesBefore] = await Promise.all([
+    repo.getStreak(userId),
+    repo.listSessionDates(userId, addDays(today, -120)),
+  ]);
   const tomorrowDue = async (): Promise<number> => repo.countDueCards(userId, tomorrowEnd);
 
   // A retried request must not re-grade cards (that would compound intervals).
@@ -348,7 +370,12 @@ export async function completeUserSession(
         totalCompletions: streakState.totalCompletions,
         freezesUsed: 0,
         freezeEarned: false,
+        earnedReason: null,
+        perfectWeekUnlocked: false,
+        previousCurrent: view.current,
+        previousFreezes: streakState.freezes,
       },
+      streakCalendar: buildStreakCalendar(streakState, sessionDatesBefore, today),
       stats: { reviews: input.reviews.length, recalled: 0, newWords: input.newCards.length },
       tomorrowDue: await tomorrowDue(),
     };
@@ -373,7 +400,11 @@ export async function completeUserSession(
 
   const level = profile?.level ?? DEFAULT_LEVEL;
 
-  const completion = applyCompletion(streakState, today);
+  const previousView = viewStreak(streakState, today);
+  const previousCurrent = streakState.lastCompletedDate === null ? 0 : previousView.current;
+  const previousFreezes = streakState.freezes;
+
+  const completion = applyCompletion(streakState, today, sessionDatesBefore);
   if (!completion.alreadyCompleted) {
     await repo.saveStreak(userId, completion.state);
   }
@@ -391,6 +422,7 @@ export async function completeUserSession(
   });
 
   const finalState = completion.state;
+  const completedDatesAfter = [...new Set([...sessionDatesBefore, today])].sort();
   return {
     alreadyCompleted: completion.alreadyCompleted,
     streak: {
@@ -402,7 +434,12 @@ export async function completeUserSession(
       totalCompletions: finalState.totalCompletions,
       freezesUsed: completion.freezesUsed,
       freezeEarned: completion.freezeEarned,
+      earnedReason: completion.earnedReason,
+      perfectWeekUnlocked: completion.perfectWeekUnlocked,
+      previousCurrent,
+      previousFreezes,
     },
+    streakCalendar: buildStreakCalendar(finalState, completedDatesAfter, today),
     stats: { reviews: updates.length, recalled, newWords: input.newCards.length },
     tomorrowDue: await tomorrowDue(),
   };

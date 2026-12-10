@@ -1,10 +1,10 @@
 name: Daily page reminders (French & Spanish)
 
-# Hourly: the job sends each learner's reminder at their own local hour,
-# only if today's page isn't done, at most once a day.
+# Runs twice an hour at off-peak minutes (:10 and :40) to avoid top-of-hour runner
+# queues; the domain check allows a 3h catch-up window and sends at most once per day.
 on:
   schedule:
-    - cron: "0 * * * *"
+    - cron: "10,40 * * * *"
   workflow_dispatch:
 
 jobs:

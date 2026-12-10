@@ -39,17 +39,28 @@ function base64UrlToUint8Array(base64Url: string): Uint8Array {
   return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
 }
 
-/** Subscribe this device to push for this app's scope. Null when unsupported, denied or not configured. */
+/** Subscribe this device to push for this app's scope. Null when unsupported, denied, failing, or not configured. */
 async function subscribeToPush(scope: string): Promise<PushSubscriptionJSON | null> {
   const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   if (!key || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return null;
-  const permission = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
-  if (permission !== "granted") return null;
-  const registration = (await navigator.serviceWorker.getRegistration(scope)) ?? (await navigator.serviceWorker.register("/sw.js", { scope }));
-  const existing = await registration.pushManager.getSubscription();
-  const subscription =
-    existing ?? (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToUint8Array(key) }));
-  return subscription.toJSON();
+  try {
+    const permission = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+    if (permission !== "granted") return null;
+    let registration =
+      (await navigator.serviceWorker.getRegistration(scope)) ??
+      (await navigator.serviceWorker.getRegistration("/")) ??
+      (await navigator.serviceWorker.register("/sw.js", { scope }));
+    if (!registration.active) {
+      registration = await navigator.serviceWorker.ready;
+    }
+    const existing = await registration.pushManager.getSubscription();
+    const subscription =
+      existing ?? (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToUint8Array(key) }));
+    return subscription.toJSON();
+  } catch (error) {
+    console.warn("[learn] push subscription failed, falling back to email", error);
+    return null;
+  }
 }
 
 /** The daily reminder row inside settings: a time (or off), and email as a fallback. */
