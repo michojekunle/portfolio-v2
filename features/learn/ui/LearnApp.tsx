@@ -447,6 +447,7 @@ export function LearnApp({ fontClassName, lang }: Props): ReactElement {
     screen = (
       <DoneScreen
         result={result}
+        today={payload.today}
         onClose={backHome}
         onSignIn={() => setAuthOpen(true)}
         install={install}

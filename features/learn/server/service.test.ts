@@ -116,6 +116,8 @@ function setup(overrides: Partial<FakeState> = {}) {
         .slice(0, limit)
         .map((s) => ({ level: s.level, reviews: s.reviews, reviewsRecalled: s.reviewsRecalled, speakScore: s.speakScore, writingCorrect: s.writingCorrect })),
     hasSession: async (_id, clientId) => state.sessions.some((s) => s.clientSessionId === clientId),
+    listSessionDates: async (_id, sinceDate) =>
+      [...new Set(state.sessions.map((s) => s.sessionDate).filter((d) => d >= sinceDate))].sort(),
     insertSession: async (_id, record) => {
       state.sessions.push(record);
     },
@@ -406,5 +408,30 @@ describe("goal tracks and mid-day refresh", () => {
 
     await loadUserSession(deps, USER, "Africa/Lagos");
     expect(makeLesson.mock.calls[0][1].recycleWords[0]).toBe("Mon build a planté");
+  });
+
+  it("returns weekly calendar and 2-day freeze rewards on session completion", async () => {
+    // 2026-11-20 is Friday; Mon, Tue, Thu logged (Thu->Fri completes 2 consecutive days!)
+    const prevDates = ["2026-11-16", "2026-11-17", "2026-11-19"];
+    const { deps } = setup({
+      streak: { current: 1, longest: 1, freezes: 0, lastCompletedDate: "2026-11-19", totalCompletions: 3 },
+      sessions: prevDates.map((d, idx) => ({
+        clientSessionId: `00000000-0000-4000-8000-00000000000${idx + 1}`,
+        sessionDate: d,
+        level: "A2",
+        durationSeconds: 300,
+        reviews: 2,
+        reviewsRecalled: 2,
+        newCards: 2,
+        speakScore: 0.9,
+        writingCorrect: true,
+      })),
+    });
+
+    const completed = await completeUserSession(deps, USER, session());
+    expect(completed.streak.freezes).toBe(1);
+    expect(completed.streak.earnedReason).toBe("two_days");
+    expect(completed.streakCalendar.thisWeek.doneCount).toBe(4);
+    expect(completed.streakCalendar.thisWeek.remainingCount).toBe(3);
   });
 });

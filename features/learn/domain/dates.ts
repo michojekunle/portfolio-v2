@@ -80,3 +80,53 @@ export function daysBetween(earlier: string, later: string): number {
   };
   return Math.round((toUtc(later) - toUtc(earlier)) / 86_400_000);
 }
+
+/** Formats a UTC calendar date as "YYYY-MM-DD". */
+function toIsoDate(year: number, monthIndex0: number, day: number): string {
+  return new Date(Date.UTC(year, monthIndex0, day)).toISOString().slice(0, 10);
+}
+
+/** Shifts a "YYYY-MM-DD" date by `delta` calendar days without DST drift. */
+export function addDays(date: string, delta: number): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+}
+
+/** ISO day of week for "YYYY-MM-DD": 1 = Monday ... 7 = Sunday. */
+export function isoWeekday(date: string): number {
+  const [y, m, d] = date.split("-").map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return dow === 0 ? 7 : dow;
+}
+
+/** Monday ("YYYY-MM-DD") of the Mon–Sun week containing `date`. */
+export function startOfIsoWeek(date: string): string {
+  return addDays(date, -(isoWeekday(date) - 1));
+}
+
+/** All 7 "YYYY-MM-DD" dates (Mon..Sun) for the ISO week containing `date`. */
+export function isoWeekDates(date: string): readonly string[] {
+  const mon = startOfIsoWeek(date);
+  return Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+}
+
+export interface CalendarCell {
+  readonly date: string;
+  readonly day: number;
+  readonly inMonth: boolean;
+}
+
+/** Mon–Sun calendar grid cells (35 or 42) for a given `year` and 0-based `monthIndex0`. */
+export function monthCalendarCells(year: number, monthIndex0: number): readonly CalendarCell[] {
+  const firstStr = toIsoDate(year, monthIndex0, 1);
+  const leadEmpty = isoWeekday(firstStr) - 1;
+  const daysInMonth = new Date(Date.UTC(year, monthIndex0 + 1, 0)).getUTCDate();
+  const totalCells = leadEmpty + daysInMonth > 35 ? 42 : 35;
+  const startStr = addDays(firstStr, -leadEmpty);
+
+  return Array.from({ length: totalCells }, (_, i) => {
+    const date = addDays(startStr, i);
+    const [y, m, d] = date.split("-").map(Number);
+    return { date, day: d, inMonth: y === year && m - 1 === monthIndex0 };
+  });
+}

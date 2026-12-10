@@ -2,9 +2,10 @@
 
 import { useLang } from "./lang-context";
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { BookOpen, Flame, MessageSquare, Settings2, Snowflake, Users } from "lucide-react";
+import { BookOpen, CalendarDays, Check, Flame, MessageSquare, Settings2, Snowflake, Users } from "lucide-react";
 import { LEVELS, type Level } from "../domain/lessons";
 import { STAGE_SHAPE, practiceStage, sessionsToNextStage } from "../domain/progression";
+import { MAX_FREEZES } from "../domain/streak";
 import { TRACKS, resolveFocusId, resolveTrackId, type TrackId } from "../domain/tracks";
 import type { SessionPayload } from "../server/service";
 import { ActionButton, OutlineButton, QuietButton, Trail } from "./primitives";
@@ -14,6 +15,7 @@ import { FirstRunSetup } from "./FirstRunSetup";
 import { LevelUpNote } from "./LevelUpNote";
 import { VoiceNotice } from "./VoiceNotice";
 import { SettingsPanel } from "./SettingsPanel";
+import { StreakCalendarModal } from "./StreakCalendarModal";
 import { TrackPicker } from "./TrackPicker";
 import type { PageStyle } from "./style-preference";
 import type { InstallState } from "./use-install";
@@ -72,6 +74,7 @@ function capitalise(text: string): string {
 export function HomeScreen({ payload, onStart, onPickLevel, onTrackChange, onSignIn, pickingLevel, style, onStyleChange, install, onSignOut, onCommitmentChange, onOpenWords, onVariantChange, onOpenGroup, onOpenRoleplay }: Props): ReactElement {
   const { copy, pack } = useLang();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const sheetEnd = useRef<HTMLDivElement>(null);
   const [onboardingGoal, setOnboardingGoal] = useState<{ readonly track: TrackId; readonly focus: string; readonly goalNote: string }>({
     track: payload.profile.track,
@@ -145,21 +148,22 @@ export function HomeScreen({ payload, onStart, onPickLevel, onTrackChange, onSig
             Sign in
           </QuietButton>
         ) : (
-          <span className="fr-ui flex items-center gap-3 text-sm font-bold text-(--fr-ink)">
-            <span className="flex items-center gap-1" aria-label={`${streak.current} day streak`}>
+          <button
+            type="button"
+            onClick={() => setCalendarOpen(true)}
+            className="fr-ui flex min-h-10 items-center gap-3 rounded-lg px-2 py-1 text-sm font-bold text-(--fr-ink) transition-colors hover:bg-[color-mix(in_srgb,var(--fr-key)_8%,transparent)]"
+            title="Open streak calendar & freeze guide"
+            aria-label={`${streak.current} day streak and ${streak.freezes} of ${MAX_FREEZES} streak freezes. Open streak calendar and freeze rules.`}
+          >
+            <span className="flex items-center gap-1">
               <Flame className={`size-4 ${streak.current > 0 ? "text-(--fr-mark)" : "text-(--fr-soft)"}`} strokeWidth={2} aria-hidden="true" />
               {streak.current}
             </span>
-            {/* Freezes are shown and explained, never spent silently: a fair streak is one people trust. */}
-            <span
-              className="flex items-center gap-1 text-(--fr-soft)"
-              title="Streak freezes: a missed day is covered automatically. You earn one every 7 days, up to 2."
-              aria-label={`${streak.freezes} streak freeze${streak.freezes === 1 ? "" : "s"}. A missed day is covered automatically; you earn one every 7 days, up to 2.`}
-            >
-              <Snowflake className="size-4" strokeWidth={2} aria-hidden="true" />
-              {streak.freezes}
+            <span className="flex items-center gap-1 text-(--fr-soft)">
+              <Snowflake className="size-4 text-(--fr-key)" strokeWidth={2} aria-hidden="true" />
+              {streak.freezes}/{MAX_FREEZES}
             </span>
-          </span>
+          </button>
         )}
       </header>
 
@@ -210,6 +214,57 @@ export function HomeScreen({ payload, onStart, onPickLevel, onTrackChange, onSig
             ) : null}
           </>
         )}
+
+        {!guest && !needsLevel ? (
+          <button
+            type="button"
+            onClick={() => setCalendarOpen(true)}
+            className="mt-5 w-full rounded-xl border border-(--fr-rule) bg-[color-mix(in_srgb,var(--fr-key)_3%,transparent)] p-3 text-left transition-colors hover:border-(--fr-ink)"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="fr-ui flex items-center gap-1.5 text-xs font-bold text-(--fr-ink)">
+                <CalendarDays className="size-3.5 text-(--fr-mark)" aria-hidden="true" />
+                {payload.streakCalendar.thisWeek.isPerfectWeek
+                  ? "Perfect Week complete (7/7) ★"
+                  : payload.streakCalendar.thisWeek.perfectWeekPossible
+                    ? `${payload.streakCalendar.thisWeek.doneCount} done · ${payload.streakCalendar.thisWeek.remainingCount} day${payload.streakCalendar.thisWeek.remainingCount === 1 ? "" : "s"} left for a perfect week`
+                    : `${payload.streakCalendar.thisWeek.doneCount}/7 this week · ${payload.streakCalendar.thisWeek.upcomingCount} day${payload.streakCalendar.thisWeek.upcomingCount === 1 ? "" : "s"} left`}
+              </span>
+              <span className="fr-ui shrink-0 text-[11px] font-semibold text-(--fr-key)">
+                Calendar & freezes →
+              </span>
+            </div>
+            <div className="mt-2.5 grid grid-cols-7 gap-1.5">
+              {payload.streakCalendar.thisWeek.days.map((d) => {
+                const isDone = d.status === "done";
+                const isFrozen = d.status === "frozen";
+                return (
+                  <div
+                    key={d.date}
+                    className={`flex flex-col items-center rounded-md border py-1 ${
+                      isDone
+                        ? "border-(--fr-mark) bg-(--fr-mark) text-white"
+                        : isFrozen
+                          ? "border-(--fr-key) bg-[color-mix(in_srgb,var(--fr-key)_14%,transparent)] text-(--fr-key)"
+                          : d.status === "today_pending"
+                            ? "border-(--fr-mark) text-(--fr-ink)"
+                            : "border-(--fr-rule) text-(--fr-soft)"
+                    }`}
+                  >
+                    <span className="fr-ui text-[9px] font-bold">{d.shortLabel}</span>
+                    {isDone ? (
+                      <Check className="mt-0.5 size-3" strokeWidth={3} aria-hidden="true" />
+                    ) : isFrozen ? (
+                      <Snowflake className="mt-0.5 size-3" aria-hidden="true" />
+                    ) : (
+                      <span className="fr-ui text-[10px] leading-3 mt-0.5">{d.dayNumber}</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </button>
+        ) : null}
 
         {!guest && !needsLevel && completed === 0 && !done ? (
           <section className="fr-enter mt-8 border-y border-(--fr-rule) py-4" aria-labelledby="fr-goal">
@@ -388,6 +443,14 @@ export function HomeScreen({ payload, onStart, onPickLevel, onTrackChange, onSig
         ) : null}
       </footer>
       <div ref={sheetEnd} aria-hidden="true" />
+      {calendarOpen ? (
+        <StreakCalendarModal
+          today={payload.today}
+          streak={streak}
+          calendar={payload.streakCalendar}
+          onClose={() => setCalendarOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -84,6 +84,17 @@ describe("runReminderJob", () => {
     expect(d.calls).toEqual(["email", "mark:2026-11-21"]);
   });
 
+  it("still delivers the email fallback when a learner has both push and email enabled and push throws", async () => {
+    const both = row({ user_id: "user-both", email: true, push_subscription: sub });
+    const d = deps([both], {
+      sendPush: vi.fn(async () => {
+        throw new Error("stale endpoint 403");
+      }),
+    });
+    expect(await runReminderJob(d)).toEqual({ checked: 1, sent: 1, failed: 0 });
+    expect(d.calls).toEqual(["email", "mark:2026-11-21"]);
+  });
+
   it("only looks up progress for learners at their reminder hour, in one query per language", async () => {
     const notYet = row({ user_id: "later", reminder_time: "21:00" });
     const alreadySent = row({ user_id: "sent", last_sent_on: "2026-11-21" });

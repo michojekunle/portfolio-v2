@@ -29,6 +29,14 @@ describe("isReminderDue", () => {
     expect(isReminderDue({ ...base, lastNudgeOn: "2026-11-20" }, now)).toBe(true);
   });
 
+  it("fires within the 3h catch-up window if an earlier hourly cron run was delayed or skipped", () => {
+    const lateTwoHours = new Date("2026-11-21T19:15:00Z"); // 20:15 Lagos for 18:00 reminder
+    const tooLate = new Date("2026-11-21T21:15:00Z"); // 22:15 Lagos (4h later)
+    expect(isReminderDue(base, lateTwoHours)).toBe(true);
+    expect(isReminderDue(base, tooLate)).toBe(false);
+    expect(isReminderDue({ ...base, lastSentOn: "2026-11-21" }, lateTwoHours)).toBe(false);
+  });
+
   it("ignores malformed times", () => {
     expect(isReminderDue({ ...base, time: "25:00" }, now)).toBe(false);
     expect(isReminderDue({ ...base, time: "soon" }, now)).toBe(false);
