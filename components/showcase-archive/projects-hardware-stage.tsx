@@ -98,7 +98,7 @@ const STAGE_CONFIGS: Record<string, ProjectStageConfig> = {
       protocol: "Proprietary Prompt Orchestration & Synthesis",
       stack: "Flutter · PWA · Supabase · Suno API",
       role: "Lead Full-Stack & Systems Engineer",
-      benchmark: "69 Believers & 40.7% 30-day repeat devotion rate",
+      benchmark: "265 Believers & 8.5k plays",
     },
     hotspots: [
       {

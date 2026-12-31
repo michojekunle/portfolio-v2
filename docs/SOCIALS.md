@@ -13,7 +13,7 @@ Core line:
 Software Engineer · Building Zamir · Rust, TypeScript, Web3 · Going deep on distributed systems and AI infrastructure
 
 **About**
-I'm a software engineer. Right now I'm building Zamir, an app that turns Bible verses into worship songs in seven styles and ten languages. It has been live since March 2026 and has more than 4,600 plays so far.
+I'm a software engineer. Right now I'm building Zamir, an app that turns Bible verses into worship songs in seven styles and ten languages. It has been live since March 2026 and has more than 8,400 plays so far.
 
 Before that, I spent about 18 months on the founding team at CoinSafe, a savings protocol on Lisk and Base, where I owned the frontend and the wallet and contract integrations. I built the account abstraction onboarding on thirdweb (social login, passkeys, gas sponsorship), which brought in 200+ user wallets, and the event-driven state sync across 10+ transaction types.
 
@@ -83,7 +83,7 @@ Portfolio: [michaelojekunle.dev](https://michaelojekunle.dev) · Writing: [CodeN
 > Portfolio: michaelojekunle.dev
 
 **Follow-up thread, one post each**
-1. Zamir: what it is, in one screenshot. Live since March 2026, 69 users, 4.7k plays, 290+ hours listened.
+1. Zamir: what it is, in one screenshot. Live since March 2026, 265 believers, 8.5k plays, 490 hours listened.
 2. CoinSafe: what I built (account abstraction onboarding, 200+ wallets) and what the team built.
 3. The zk repo: what GKR, KZG and Sumcheck are in one paragraph each, and the indexing bug I found.
 4. What's next: allocator, async server, then Raft. Milestones are on michaelojekunle.dev/systems.
