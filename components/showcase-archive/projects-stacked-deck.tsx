@@ -43,7 +43,7 @@ const PROJECT_VIEWS: Record<string, ProjectView[]> = {
       id: "marketing",
       label: "Desktop Web",
       src: "/work/zamir/01-marketing-hero-desktop.webp",
-      caption: "Scripture-led generative worship for 69 believers across 10 languages.",
+      caption: "Scripture-led generative worship for 265 believers across 10 languages.",
     },
     {
       id: "altar",
@@ -95,8 +95,8 @@ const PROJECT_METRICS: Record<string, { n: string; l: string; desc: string }[]> 
     { n: "$0", l: "Balance Loss", desc: "Zero-custody escrow state machine" },
   ],
   zamir: [
-    { n: "69", l: "Believers", desc: "Global active community" },
-    { n: "40.7%", l: "Repeat Rate", desc: "30-day worship retention" },
+    { n: "265", l: "Believers", desc: "Global active community" },
+    { n: "8.5k", l: "Plays", desc: "Scripture songs played" },
   ],
   "triple-cure": [
     { n: "20", l: "Scholars Funded", desc: "Full tuition + mentorship" },

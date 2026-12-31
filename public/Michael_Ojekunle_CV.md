@@ -8,7 +8,7 @@ Lagos, Nigeria (WAT / UTC+1) · Remote-Ready
 
 ## Professional Summary
 
-Product-focused Software Engineer with **4+ years of production experience** taking complex web, mobile, and web3 applications from requirements to scale. Proven track record as a founding engineer and technical lead: built **Zamir** (AI worship-music platform, 4.7k plays, 40.7% repeat rate), led Account Abstraction frontend engineering on **CoinSafe** (Base & Lisk), and delivered full-stack production platforms solo for enterprise and community clients. Deep curiosity and rigorous engineering practices extending down the stack into **Rust systems programming**, memory allocators, and zero-knowledge cryptographic protocols.
+Product-focused Software Engineer with **4+ years of production experience** taking complex web, mobile, and web3 applications from requirements to scale. Proven track record as a founding engineer and technical lead: built **Zamir** (AI worship-music platform, 8.5k plays, 265 believers), led Account Abstraction frontend engineering on **CoinSafe** (Base & Lisk), and delivered full-stack production platforms solo for enterprise and community clients. Deep curiosity and rigorous engineering practices extending down the stack into **Rust systems programming**, memory allocators, and zero-knowledge cryptographic protocols.
 
 ---
 
@@ -29,7 +29,7 @@ Product-focused Software Engineer with **4+ years of production experience** tak
 *March 2026 – Present | Remote / Lagos, Nigeria*
 *Flagship AI worship-music platform converting scripture into custom music across 7 styles and 10 languages (Yorùbá, Igbo, Hausa, Naijá, English).*
 * Built and shipped the web application in **Next.js/TypeScript** and cross-platform mobile client in **Flutter**, integrating the Gemini API and music synthesis infrastructure.
-* Achieved **4,699 total plays** with **1,914 repeat listens (40.7% repeat rate)** and **290+ listening hours** with zero paid customer acquisition.
+* Reached **8,467 total plays**, **265 believers** and **490 listening hours** (as of 31 December 2026), with **376 of 688 played songs** played again, and zero paid customer acquisition.
 * Designed and enforced a sustainable unit-economics model using bounded user credits to control generative API costs while keeping community listening 100% free.
 * Engineered the daily habit loop ("The Altar") featuring 18-emotion sentiment-to-scripture mapping, audio playback, read-along memorization, and an automated streak-forgiveness algorithm.
 

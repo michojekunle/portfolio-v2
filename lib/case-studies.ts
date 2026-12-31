@@ -107,37 +107,37 @@ export const CASE_STUDIES: CaseStudy[] = [
     process: [
       "Designed the product around the daily habit loop first: Soul Check (18 emotional states mapped to verses), generative worship songs (7 styles, 10 languages, 14 translations), read-along memorisation, and the Altar with automated streak forgiveness (one missed day per week covered automatically).",
       "Built the web application in Next.js with TypeScript and the mobile clients in Flutter. Song generation runs through Gemini and specialized audio synthesis models behind backend API routes.",
-      "Designed a bounded user credits model to strictly protect unit economics: 4 free credits at sign-up, 1 more every 3 days up to 10 a month, with extra songs for purchase. Public community listening is completely free and requires no account.",
+      "Designed a bounded user credits model to strictly protect unit economics: 4 free credits at sign-up, 1 more every 7 days, at most 6 free credits in any 30-day cycle, with extra songs for purchase. Public community listening is completely free and requires no account.",
       "Built the product from first commit to production—including the Altar, sharing flows, daily morning emails, and the Journal—collaborating with a small founding team on offline OPFS storage and tooltips.",
     ],
     outcomes: [
       {
-        n: "40.7%",
-        l: "Repeat rate",
-        d: "1,914 of 4,699 plays are repeats — listeners build real daily scripture habits.",
-      },
-      {
-        n: "4.7k",
+        n: "8.5k",
         l: "Plays",
-        d: "4,699 plays across 10 languages and 7 musical styles.",
+        d: "8,467 plays across 10 languages and 7 musical styles, as of 31 December 2026.",
       },
       {
-        n: "69",
+        n: "54.7%",
+        l: "Songs played again",
+        d: "376 of the 688 songs that have been played got a second play, as of 31 December 2026.",
+      },
+      {
+        n: "265",
         l: "Believers",
-        d: "People using Zamir organically as of November 2026.",
+        d: "Accounts using Zamir organically, as of 31 December 2026.",
       },
       {
-        n: "105",
+        n: "189",
         l: "Community songs",
         d: "Songs published to the shared public library.",
       },
       {
-        n: "~420",
+        n: "1,114",
         l: "Songs produced",
-        d: "Estimated total catalog generated since public beta.",
+        d: "Every song generated since public beta, as of 31 December 2026.",
       },
       {
-        n: "290+",
+        n: "490",
         l: "Hours listened",
         d: "Total listening time logged across organic sessions.",
       },

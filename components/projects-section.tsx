@@ -12,8 +12,8 @@ import { ArrowRight, Lock, ExternalLink } from "lucide-react"
 // Verified metrics for each featured project
 const PROJECT_METRICS: Record<string, { n: string; l: string; desc: string }[]> = {
   zamir: [
-    { n: "69", l: "Believers", desc: "Global active community" },
-    { n: "40.7%", l: "Repeat Rate", desc: "30-day worship retention" },
+    { n: "265", l: "Believers", desc: "Global active community" },
+    { n: "8.5k", l: "Plays", desc: "Scripture songs played" },
   ],
   coinsafe: [
     { n: "200+", l: "Wallets", desc: "ERC-4337 passkey onboarding" },

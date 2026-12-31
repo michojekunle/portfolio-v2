@@ -238,7 +238,7 @@ const RAW_CURRICULUM_SEEDS: RawDaySeed[] = [
     thinkingPrompts: [
       "What emotional or creative gap sparked the idea for Zamir?",
       "Why did helping people express feelings and ideas in their own language matter so much?",
-      "What moment—seeing 4.7k plays or a 40.7% repeat-listening rate across 10 languages—proved people felt it too?",
+      "What moment—seeing 8.5k plays from people across 10 languages—proved people felt it too?",
       "What was the hardest product or UX tension in making creative expression effortless?",
     ],
     recommendedFormat: "personal_story",

@@ -79,7 +79,7 @@ export function HeroSection(): React.ReactElement {
 
           <div className="mt-12 flex items-baseline gap-2.5 flex-wrap text-sm leading-normal text-secondary-foreground">
             <span className="font-medium text-(--ink)">Latest:</span>
-            <span>Zamir: 4.7k plays, 40.7% repeat listening rate across 10 languages.</span>
+            <span>Zamir: 8.5k plays and 265 believers across 10 languages.</span>
             <Link
               href="/work/zamir"
               className="group inline-flex items-center gap-1 text-(--v3-accent) underline decoration-(--rule) underline-offset-4 hover:decoration-(--v3-accent) no-underline font-medium"
